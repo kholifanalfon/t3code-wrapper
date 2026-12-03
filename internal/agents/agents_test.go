@@ -1,0 +1,193 @@
+package agents
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/t3-wrapper/t3-wrapper/internal/common"
+)
+
+func TestRegistryAll17AgentsAndDispatchArg0(t *testing.T) {
+	all := AllAgents()
+	if len(all) != 17 {
+		t.Fatalf("expected 17 agents, got %d", len(all))
+	}
+
+	cases := []struct {
+		arg0 string
+		want string
+	}{
+		{"/usr/local/bin/claude-t3-wrapper", "claude"},
+		{`C:\Users\me\.local\bin\codex-t3-wrapper.exe`, "codex"},
+		{"/home/u/.local/bin/kilocode-t3-wrapper", "kilo"},
+		{"opencode-t3-wrapper.cmd", "opencode"},
+		{"zcode-t3-wrapper", "zcode"},
+	}
+	for _, tc := range cases {
+		spec, ok := DispatchArg0(tc.arg0)
+		if !ok || spec.Name != tc.want {
+			t.Fatalf("DispatchArg0(%q) = (%q, %v), want %q", tc.arg0, spec.Name, ok, tc.want)
+		}
+	}
+	if _, ok := DispatchArg0("/usr/local/bin/t3-wrapper"); ok {
+		t.Fatalf("DispatchArg0 should not match bare t3-wrapper")
+	}
+}
+
+func TestAgentTransformHelpers(t *testing.T) {
+	host, path := SplitOpenAIHostAndPath("https://api.fireworks.ai/inference/v1")
+	if host != "https://api.fireworks.ai" || path != "inference/v1/chat/completions" {
+		t.Fatalf("SplitOpenAIHostAndPath mismatch: host=%q path=%q", host, path)
+	}
+
+	if got := NormalizeGeminiBaseURL("https://gw.example.com/v1beta/"); got != "https://gw.example.com" {
+		t.Fatalf("NormalizeGeminiBaseURL = %q", got)
+	}
+
+	if got := PrefixModel("gpt-4o", "openai/", aiderKnownLiteLLMPrefixes); got != "openai/gpt-4o" {
+		t.Fatalf("PrefixModel = %q", got)
+	}
+	if got := PrefixModel("anthropic/claude-3-5-sonnet", "openai/", aiderKnownLiteLLMPrefixes); got != "anthropic/claude-3-5-sonnet" {
+		t.Fatalf("PrefixModel kept existing prefix = %q", got)
+	}
+}
+
+func TestParseSimpleTOML(t *testing.T) {
+	tmpDir := t.TempDir()
+	tomlPath := filepath.Join(tmpDir, "config.toml")
+	content := `
+model_provider = "newapi"
+model = "DeepSeek-V4"
+
+[model_providers.newapi]
+name = "New API"
+base_url = "https://ai-gateway.hyperdata.co.id/v1"
+env_key = "OPENAI_API_KEY"
+`
+	if err := os.WriteFile(tomlPath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := common.ParseSimpleTOML(tomlPath)
+	if cfg["_root"]["model_provider"] != "newapi" {
+		t.Fatalf("unexpected root model_provider: %+v", cfg["_root"])
+	}
+	if cfg["model_providers.newapi"]["base_url"] != "https://ai-gateway.hyperdata.co.id/v1" {
+		t.Fatalf("unexpected section base_url: %+v", cfg["model_providers.newapi"])
+	}
+}
+
+func TestClaudeSyncModelsMockServer(t *testing.T) {
+	tmpDir := t.TempDir()
+	t3Home := filepath.Join(tmpDir, ".t3")
+	claudeHome := filepath.Join(tmpDir, ".claude")
+	_ = os.MkdirAll(filepath.Join(t3Home, "userdata"), 0o755)
+	_ = os.MkdirAll(claudeHome, 0o755)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"Hyperdata-DeepSeek-V4"},
+			{"id":"Hyperdata-DeepSeek-V4-low"},
+			{"id":"Hyperdata-DeepSeek-V4-high"},
+			{"id":"Hyperdata-MiniMax-M3"}
+		]}`))
+	}))
+	defer srv.Close()
+
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("T3CODE_HOME", t3Home)
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeHome)
+	t.Setenv("ANTHROPIC_BASE_URL", srv.URL)
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "sk-test-token")
+
+	ok := syncClaudeModels(true, 300, true)
+	if !ok {
+		t.Fatalf("syncClaudeModels failed")
+	}
+
+	settings := common.ReadJSONDict(common.T3SettingsPath(), false)
+	pis, _ := settings["providerInstances"].(map[string]any)
+	inst, _ := pis["claudeAgent"].(map[string]any)
+	cfg, _ := inst["config"].(map[string]any)
+	customModels, _ := cfg["customModels"].([]any)
+	if len(customModels) != 2 {
+		t.Fatalf("expected 2 customModels, got %d: %+v", len(customModels), customModels)
+	}
+}
+
+func TestCodexSyncModelsMockServer(t *testing.T) {
+	tmpDir := t.TempDir()
+	t3Home := filepath.Join(tmpDir, ".t3")
+	codexHome := filepath.Join(tmpDir, ".codex")
+	_ = os.MkdirAll(filepath.Join(t3Home, "userdata"), 0o755)
+	_ = os.MkdirAll(codexHome, 0o755)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[
+			{"id":"Model-A"},
+			{"id":"Model-A-low"},
+			{"id":"Model-A-high"}
+		]}`))
+	}))
+	defer srv.Close()
+
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("T3CODE_HOME", t3Home)
+	t.Setenv("CODEX_HOME", codexHome)
+	t.Setenv("OPENAI_BASE_URL", srv.URL+"/v1")
+	t.Setenv("OPENAI_API_KEY", "sk-codex-test")
+
+	ok, _, _, _, catalogPath := syncCodexModels(true, 300)
+	if !ok {
+		t.Fatalf("syncCodexModels failed")
+	}
+	raw, err := os.ReadFile(catalogPath)
+	if err != nil {
+		t.Fatalf("failed reading catalog %s: %v", catalogPath, err)
+	}
+	var cat map[string]any
+	if err := json.Unmarshal(raw, &cat); err != nil {
+		t.Fatalf("invalid catalog json: %v", err)
+	}
+	models, _ := cat["models"].([]any)
+	if len(models) != 1 {
+		t.Fatalf("expected 1 collapsed model in catalog, got %d", len(models))
+	}
+}
+
+func TestOpenCodeKiloPiDiscovery(t *testing.T) {
+	tmpDir := t.TempDir()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"Model-X"},{"id":"Model-X-high"}]}`))
+	}))
+	defer srv.Close()
+
+	env := map[string]string{
+		"OPENAI_BASE_URL": srv.URL + "/v1",
+		"OPENAI_API_KEY":  "sk-gw",
+	}
+
+	ocPatch, _ := buildOpenCodeConfigPatch(env, map[string]any{}, 300)
+	if len(ocPatch) == 0 || ocPatch["providers"] == nil {
+		t.Fatalf("expected opencode providers patch, got %+v", ocPatch)
+	}
+
+	kiloDir := filepath.Join(tmpDir, "kilo")
+	kiloPatch, kiloExtra := buildKiloPatch(env, kiloDir, true, 300, 2*time.Second)
+	if len(kiloPatch) == 0 || kiloPatch["provider"] == nil || kiloExtra["KILO_T3_RESOLVED_API_KEY"] != "sk-gw" {
+		t.Fatalf("expected kilo provider patch and resolved key, got patch=%+v extra=%+v", kiloPatch, kiloExtra)
+	}
+
+	piDir := filepath.Join(tmpDir, "pi")
+	piPatch, _, _ := buildPiPlan(env, piDir, true, 300, 2*time.Second)
+	if len(piPatch) == 0 {
+		t.Fatalf("expected pi patch")
+	}
+}

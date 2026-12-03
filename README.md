@@ -1,6 +1,6 @@
 # T3 Wrapper
 
-Kumpulan wrapper CLI lintas-platform (**Linux**, **macOS**, dan **Windows**) berbasis Python standard library (tanpa dependency eksternal) untuk menghubungkan seluruh agentic coding CLI di **T3 Code** dengan gateway/provider API kustom seperti **New API** dan **Fireworks.ai**.
+Multi-call CLI wrapper lintas-platform (**Linux**, **macOS**, dan **Windows**) dalam **1 binary Go statis tanpa dependency runtime (tanpa perlu Python)** untuk menghubungkan seluruh **17 agentic coding CLI** di **T3 Code** dengan gateway/provider API kustom seperti **New API** dan **Fireworks.ai**. *(Skrip Python legacy tetap dipertahankan di [`bin/`](bin/) sebagai referensi.)*
 
 > **Tutorial Konfigurasi Environment Variables:** Buka panduan lengkap langkah demi langkah untuk setiap agent di [**ENVIRONMENT_VARIABLES.md**](ENVIRONMENT_VARIABLES.md).
 
@@ -8,72 +8,117 @@ Kumpulan wrapper CLI lintas-platform (**Linux**, **macOS**, dan **Windows**) ber
 
 ## Fitur Utama
 
-- **Konfigurasi terpusat dari T3 Code (`Environment → Variables`)**: Isi variabel environment di pengaturan provider T3 Code tanpa perlu mengedit file config CLI satu per satu; wrapper otomatis menerjemahkan ke format env/config yang dibutuhkan masing-masing agent.
-- **100% Self-Contained per File**: Setiap skrip `*-t3-wrapper` berdiri sendiri tanpa import antar file, sehingga Anda cukup menyalin wrapper agent yang dipakai saja ke `~/.local/bin/`.
+- **Zero-Dependency Single Binary (`t3-wrapper`)**: Dikompilasi statis (`CGO_ENABLED=0`), tinggal pasang di Linux, macOS, atau Windows tanpa menginstal Python atau library tambahan.
+- **2 Mode Pemakaian Fleksibel**:
+  - **Mode Multi-Call (`<agent>-t3-wrapper`)**: `t3-wrapper install` membuat 17 link global (`opencode-t3-wrapper`, `codex-t3-wrapper`, `claude-t3-wrapper`, dst.) di `PATH` tanpa perlu `sudo`/Admin.
+  - **Mode Single Binary (`T3_WRAPPER_AGENT=<agent>`)**: Cukup arahkan `Binary path` semua provider di T3 Code ke 1 binary `t3-wrapper` saja, lalu isi `T3_WRAPPER_AGENT=<agent>` di `Environment → Variables`.
+- **Helper Salin Path & Auto-Apply**: `t3-wrapper ui` (Web UI lokal `127.0.0.1` dengan tombol 1-click Copy Path), `t3-wrapper copy <agent>`, `t3-wrapper paths`, `t3-wrapper doctor`, serta `t3-wrapper install --apply-t3` (auto-isi `settings.json` + backup `.bak`).
+- **Konfigurasi Terpusat dari T3 Code (`Environment → Variables`)**: Wrapper otomatis menerjemahkan ke format env/config yang dibutuhkan masing-masing agent.
 - **Auto-Sync Model & Config Bridge**:
   - **Codex & Claude**: Mengambil daftar model otomatis (`/v1/models` atau Fireworks paginated), mengelompokkan suffix reasoning (`-none`, `-low`, `-medium`, `-high`, `-xhigh`, `-max`), dan menyuntikkan katalog/opsi ke T3 Code.
   - **OpenCode & Kilo**: Bekerja sebagai *in-memory config bridge* (`OPENCODE_CONFIG_CONTENT` / `KILO_CONFIG_CONTENT`) tanpa merusak komentar/konfigurasi JSONC di disk.
   - **Muse, Pi, Cline, Goose, Aider, Crush, OpenHands, DeerFlow, Gemini, Qwen, Hermes, dsh, ZCode**: Otomatis menerjemahkan quirk variabel & flag khusus (seperti `OPENAI_HOST`+`OPENAI_BASE_PATH` di Goose, `OPENAI_API_BASE`+prefix `openai/` di Aider, `OPENAI_API_ENDPOINT` di Crush, `--override-with-envs` di OpenHands, `models.json` di Pi, `settings.json` di Muse, dll.).
-- **Dukungan Lintas OS + Anti-Loop**: Tersedia skrip executable POSIX (`*-t3-wrapper`, LF) dan polyglot batch Windows (`*-t3-wrapper.cmd`, CRLF) dengan deteksi binary asli per OS dan pengaman anti-loop.
+- **Dukungan Lintas OS + Anti-Loop**: Mendukung POSIX `execve` (Linux/macOS) dan Windows `.exe`/`.cmd` (`cmd.exe /d /s /c`) dengan pengaman anti-loop.
 
 ---
 
 ## Daftar Agent yang Sudah Didukung
 
-Klik nama agent pada kolom **Tutorial Env** untuk langsung menuju panduan environment variables di [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md).
+Klik nama agent pada kolom **Tutorial Env** untuk langsung menuju panduan environment variables di [ENVIRONMENT_VARIABLES.md](ENVIRONMENT_VARIABLES.md). Semua skrip referensi juga berada di folder [`bin/`](bin/).
 
-| # | Agent | Wrapper POSIX (Linux/macOS) | Wrapper Windows (`.cmd`) | Binary CLI Asli | Tutorial Env |
-| :-: | :--- | :--- | :--- | :--- | :--- |
-| 1 | **OpenCode** | `opencode-t3-wrapper` | `opencode-t3-wrapper.cmd` | `opencode` | [Setup OpenCode](ENVIRONMENT_VARIABLES.md#1-opencode-opencode-t3-wrapper) |
-| 2 | **Muse Code** | `muse-t3-wrapper` | `muse-t3-wrapper.cmd` | `muse` | [Setup Muse Code](ENVIRONMENT_VARIABLES.md#2-muse-code-muse-t3-wrapper) |
-| 3 | **Pi (`pi-coding-agent`)** | `pi-t3-wrapper` | `pi-t3-wrapper.cmd` | `pi` | [Setup Pi](ENVIRONMENT_VARIABLES.md#3-pi-pi-t3-wrapper) |
-| 4 | **Cline CLI** | `cline-t3-wrapper` | `cline-t3-wrapper.cmd` | `cline` | [Setup Cline CLI](ENVIRONMENT_VARIABLES.md#4-cline-cli-cline-t3-wrapper) |
-| 5 | **Kilo CLI / Kilo Code** | `kilo-t3-wrapper` | `kilo-t3-wrapper.cmd` | `kilo` / `kilocode` | [Setup Kilo CLI](ENVIRONMENT_VARIABLES.md#5-kilo-cli--kilo-code-kilo-t3-wrapper) |
-| 6 | **Claude Code** | `claude-t3-wrapper` | `claude-t3-wrapper.cmd` | `claude` | [Setup Claude Code](ENVIRONMENT_VARIABLES.md#6-claude-code-claude-t3-wrapper) |
-| 7 | **Codex** | `codex-t3-wrapper` | `codex-t3-wrapper.cmd` | `codex` | [Setup Codex](ENVIRONMENT_VARIABLES.md#7-codex-codex-t3-wrapper) |
-| 8 | **Goose** | `goose-t3-wrapper` | `goose-t3-wrapper.cmd` | `goose` | [Setup Goose](ENVIRONMENT_VARIABLES.md#8-goose-goose-t3-wrapper) |
-| 9 | **Aider** | `aider-t3-wrapper` | `aider-t3-wrapper.cmd` | `aider` | [Setup Aider](ENVIRONMENT_VARIABLES.md#9-aider-aider-t3-wrapper) |
-| 10 | **Crush** | `crush-t3-wrapper` | `crush-t3-wrapper.cmd` | `crush` | [Setup Crush](ENVIRONMENT_VARIABLES.md#10-crush-crush-t3-wrapper) |
-| 11 | **Hermes Agent** | `hermes-t3-wrapper` | `hermes-t3-wrapper.cmd` | `hermes` | [Setup Hermes Agent](ENVIRONMENT_VARIABLES.md#11-hermes-agent-hermes-t3-wrapper) |
-| 12 | **OpenHands** | `openhands-t3-wrapper` | `openhands-t3-wrapper.cmd` | `openhands` | [Setup OpenHands](ENVIRONMENT_VARIABLES.md#12-openhands-openhands-t3-wrapper) |
-| 13 | **DeerFlow** | `deerflow-t3-wrapper` | `deerflow-t3-wrapper.cmd` | `deerflow` / `uv` | [Setup DeerFlow](ENVIRONMENT_VARIABLES.md#13-deerflow-deerflow-t3-wrapper) |
-| 14a | **Qwen Code** | `qwen-t3-wrapper` | `qwen-t3-wrapper.cmd` | `qwen` | [Setup Qwen Code](ENVIRONMENT_VARIABLES.md#14-qwen-code-qwen-t3-wrapper) |
-| 14b | **Gemini CLI** | `gemini-t3-wrapper` | `gemini-t3-wrapper.cmd` | `gemini` | [Setup Gemini CLI](ENVIRONMENT_VARIABLES.md#15-gemini-cli-gemini-t3-wrapper) |
-| 15a | **DeepSeek Shell (`dsh`)** | `dsh-t3-wrapper` | `dsh-t3-wrapper.cmd` | `dsh` | [Setup dsh](ENVIRONMENT_VARIABLES.md#16-deepseek-shell-dsh-t3-wrapper) |
-| 15b | **ZCode** | `zcode-t3-wrapper` | `zcode-t3-wrapper.cmd` | `zcode` | [Setup ZCode](ENVIRONMENT_VARIABLES.md#17-zcode-zcode-t3-wrapper) |
+| # | Agent | Nama Wrapper (`t3-wrapper install`) | Skrip Legacy (`bin/`) | Binary CLI Asli | Contoh `Binary path` di T3 Code (Linux/macOS) | Tutorial Env |
+| :-: | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | **OpenCode** | `opencode-t3-wrapper` | [`bin/opencode-t3-wrapper`](bin/opencode-t3-wrapper) | `opencode` | `~/.local/bin/opencode-t3-wrapper` | [Setup OpenCode](ENVIRONMENT_VARIABLES.md#1-opencode-opencode-t3-wrapper) |
+| 2 | **Muse Code** | `muse-t3-wrapper` | [`bin/muse-t3-wrapper`](bin/muse-t3-wrapper) | `muse` | `~/.local/bin/muse-t3-wrapper` | [Setup Muse Code](ENVIRONMENT_VARIABLES.md#2-muse-code-muse-t3-wrapper) |
+| 3 | **Pi (`pi-coding-agent`)** | `pi-t3-wrapper` | [`bin/pi-t3-wrapper`](bin/pi-t3-wrapper) | `pi` | `~/.local/bin/pi-t3-wrapper` | [Setup Pi](ENVIRONMENT_VARIABLES.md#3-pi-pi-t3-wrapper) |
+| 4 | **Cline CLI** | `cline-t3-wrapper` | [`bin/cline-t3-wrapper`](bin/cline-t3-wrapper) | `cline` | `~/.local/bin/cline-t3-wrapper` | [Setup Cline CLI](ENVIRONMENT_VARIABLES.md#4-cline-cli-cline-t3-wrapper) |
+| 5 | **Kilo CLI / Kilo Code** | `kilo-t3-wrapper` / `kilocode-t3-wrapper` | [`bin/kilo-t3-wrapper`](bin/kilo-t3-wrapper) | `kilo` / `kilocode` | `~/.local/bin/kilo-t3-wrapper` | [Setup Kilo CLI](ENVIRONMENT_VARIABLES.md#5-kilo-cli--kilo-code-kilo-t3-wrapper) |
+| 6 | **Claude Code** | `claude-t3-wrapper` | [`bin/claude-t3-wrapper`](bin/claude-t3-wrapper) | `claude` | `~/.local/bin/claude-t3-wrapper` | [Setup Claude Code](ENVIRONMENT_VARIABLES.md#6-claude-code-claude-t3-wrapper) |
+| 7 | **Codex** | `codex-t3-wrapper` | [`bin/codex-t3-wrapper`](bin/codex-t3-wrapper) | `codex` | `~/.local/bin/codex-t3-wrapper` | [Setup Codex](ENVIRONMENT_VARIABLES.md#7-codex-codex-t3-wrapper) |
+| 8 | **Goose** | `goose-t3-wrapper` | [`bin/goose-t3-wrapper`](bin/goose-t3-wrapper) | `goose` | `~/.local/bin/goose-t3-wrapper` | [Setup Goose](ENVIRONMENT_VARIABLES.md#8-goose-goose-t3-wrapper) |
+| 9 | **Aider** | `aider-t3-wrapper` | [`bin/aider-t3-wrapper`](bin/aider-t3-wrapper) | `aider` | `~/.local/bin/aider-t3-wrapper` | [Setup Aider](ENVIRONMENT_VARIABLES.md#9-aider-aider-t3-wrapper) |
+| 10 | **Crush** | `crush-t3-wrapper` | [`bin/crush-t3-wrapper`](bin/crush-t3-wrapper) | `crush` | `~/.local/bin/crush-t3-wrapper` | [Setup Crush](ENVIRONMENT_VARIABLES.md#10-crush-crush-t3-wrapper) |
+| 11 | **Hermes Agent** | `hermes-t3-wrapper` | [`bin/hermes-t3-wrapper`](bin/hermes-t3-wrapper) | `hermes` | `~/.local/bin/hermes-t3-wrapper` | [Setup Hermes Agent](ENVIRONMENT_VARIABLES.md#11-hermes-agent-hermes-t3-wrapper) |
+| 12 | **OpenHands** | `openhands-t3-wrapper` | [`bin/openhands-t3-wrapper`](bin/openhands-t3-wrapper) | `openhands` | `~/.local/bin/openhands-t3-wrapper` | [Setup OpenHands](ENVIRONMENT_VARIABLES.md#12-openhands-openhands-t3-wrapper) |
+| 13 | **DeerFlow** | `deerflow-t3-wrapper` | [`bin/deerflow-t3-wrapper`](bin/deerflow-t3-wrapper) | `deerflow` / `deer-flow` / `uv` | `~/.local/bin/deerflow-t3-wrapper` | [Setup DeerFlow](ENVIRONMENT_VARIABLES.md#13-deerflow-deerflow-t3-wrapper) |
+| 14a | **Qwen Code** | `qwen-t3-wrapper` | [`bin/qwen-t3-wrapper`](bin/qwen-t3-wrapper) | `qwen` | `~/.local/bin/qwen-t3-wrapper` | [Setup Qwen Code](ENVIRONMENT_VARIABLES.md#14-qwen-code-qwen-t3-wrapper) |
+| 14b | **Gemini CLI** | `gemini-t3-wrapper` | [`bin/gemini-t3-wrapper`](bin/gemini-t3-wrapper) | `gemini` | `~/.local/bin/gemini-t3-wrapper` | [Setup Gemini CLI](ENVIRONMENT_VARIABLES.md#15-gemini-cli-gemini-t3-wrapper) |
+| 15a | **DeepSeek Shell (`dsh`)** | `dsh-t3-wrapper` | [`bin/dsh-t3-wrapper`](bin/dsh-t3-wrapper) | `dsh` | `~/.local/bin/dsh-t3-wrapper` | [Setup dsh](ENVIRONMENT_VARIABLES.md#16-deepseek-shell-dsh-t3-wrapper) |
+| 15b | **ZCode** | `zcode-t3-wrapper` | [`bin/zcode-t3-wrapper`](bin/zcode-t3-wrapper) | `zcode` | `~/.local/bin/zcode-t3-wrapper` | [Setup ZCode](ENVIRONMENT_VARIABLES.md#17-zcode-zcode-t3-wrapper) |
 
 ---
 
 ## Prasyarat & Cara Setup Singkat
 
-- **Python 3.10+** terpasang (`python3` di Linux/macOS, atau `python` / `py -3` di Windows).
-- CLI agent yang ingin digunakan sudah terpasang di sistem.
+- **Tidak perlu Python di mesin end-user** — cukup unduh binary `t3-wrapper` sesuai OS/arsitektur dari rilis (atau compile dengan Go 1.22+ lewat `./scripts/build-release.sh`).
+- CLI agent asli yang ingin digunakan (`opencode`, `claude`, `codex`, dll.) sudah terpasang di sistem.
 - **T3 Code** sudah terpasang.
 
-### 1. Pasang Binary Wrapper
+### 1. Pasang Secara Global (`t3-wrapper install`)
 
-**Linux / macOS:**
+**Opsi A — Multi-call Links (Direkomendasikan):**
 
 ```bash
-chmod +x *-t3-wrapper
-mkdir -p ~/.local/bin
-cp <agent>-t3-wrapper ~/.local/bin/<agent>-t3-wrapper
+# Linux / macOS: pasang binary + 17 link ke PATH global tanpa sudo
+./t3-wrapper install
+
+# Opsional: sekaligus isi otomatis providerInstances.*.config.binaryPath di T3 Code (membuat backup .bak)
+./t3-wrapper install --apply-t3
 ```
 
-Lalu di **T3 Code → Settings → Providers**, isi **Binary path** dengan `/home/<user>/.local/bin/<agent>-t3-wrapper`.
+Di **Windows (PowerShell / CMD)**:
 
-**Windows:**
+```powershell
+.\t3-wrapper-windows-amd64.exe install --apply-t3
+```
 
-Salin `<agent>-t3-wrapper.cmd` ke `C:\Users\<user>\.local\bin\`, lalu isi **Binary path** di T3 Code dengan `C:\Users\<user>\.local\bin\<agent>-t3-wrapper.cmd`.
+> Installer otomatis memilih direktori optimal tanpa `sudo`/Admin:
+> - **Linux**: `~/.local/bin` (atau `/usr/local/bin` jika writable / `--system`) + memperbarui `~/.profile` / `~/.bashrc` / `~/.zshrc`.
+> - **macOS**: `/opt/homebrew/bin` (Apple Silicon) atau `/usr/local/bin` jika writable, atau `~/.local/bin` + `~/.zshrc`. Jika binary diunduh lewat browser dan terkena Gatekeeper, jalankan `xattr -d com.apple.quarantine ./t3-wrapper`.
+> - **Windows**: `%USERPROFILE%\.local\bin` + registrasi `HKCU\Environment\Path` (`REG_EXPAND_SZ`) + broadcast `WM_SETTINGCHANGE`. Buka terminal baru setelah instalasi pertama agar `PATH` terbaru aktif.
+
+**Opsi B — Single Binary (`T3_WRAPPER_AGENT`):**
+
+Jika hanya ingin memasang 1 file `t3-wrapper` tanpa membuat 17 link:
+
+```bash
+./t3-wrapper install --single-only
+```
+
+Lalu di **T3 Code → Settings → Providers**, isi **Binary path** dengan path `t3-wrapper` (misal `~/.local/bin/t3-wrapper`) dan tambahkan `T3_WRAPPER_AGENT=<agent>` pada **Environment → Variables** (atau jalankan `t3-wrapper install --single-only --apply-t3`).
+
+### 2. Salin Path & Diagnostik Cepat
+
+```bash
+# Buka Web UI lokal (127.0.0.1) untuk tombol 1-click Copy Path, Install, dan Apply to T3
+t3-wrapper ui
+
+# Atau salin path langsung dari terminal ke clipboard
+t3-wrapper copy opencode
+
+# Lihat semua path & status CLI asli
+t3-wrapper paths
+t3-wrapper doctor
+```
 
 > **Penting:** Jangan menimpa binary asli CLI dengan file wrapper. Jika binary asli terpasang di lokasi non-standar di luar `PATH`, set variabel `<AGENT>_REAL_BIN` (misal `OPENCODE_REAL_BIN`, `CODEX_REAL_BIN`, `CLINE_REAL_BIN`).
 
-### 2. Isi Environment Variables
+### 3. Build dari Source & Uji Parity
+
+```bash
+go test ./...
+python3 scripts/verify-parity.py
+./scripts/build-release.sh --version 1.0.0
+```
+
+### 4. Isi Environment Variables
 
 Ikuti panduan variabel lengkap per agent di [**ENVIRONMENT_VARIABLES.md**](ENVIRONMENT_VARIABLES.md). Untuk inspeksi sebelum menjalankan agent:
 
 ```bash
-./<agent>-t3-wrapper --print-config
+<agent>-t3-wrapper --print-config
+# atau via single binary:
+t3-wrapper --<agent> --print-config
 ```
 
 ---

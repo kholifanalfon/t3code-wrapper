@@ -8,6 +8,7 @@ Dokumen ini berisi tutorial lengkap *environment variables* yang perlu disiapkan
 
 ## Daftar Isi
 
+- [Daftar Nama Binary (`bin/`) per Agent](#daftar-nama-binary-bin-per-agent)
 - [Cara Kerja & Prioritas Konfigurasi](#cara-kerja--prioritas-konfigurasi)
 - [Shortcut Variabel Umum Lintas Wrapper](#shortcut-variabel-umum-lintas-wrapper)
 - [Panduan per Agent](#panduan-per-agent)
@@ -32,6 +33,32 @@ Dokumen ini berisi tutorial lengkap *environment variables* yang perlu disiapkan
 
 ---
 
+## Daftar Nama Binary (`bin/`) per Agent
+
+| # | Agent | File Wrapper (`bin/`) | Binary CLI Asli | Contoh `Binary path` di T3 Code |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | **OpenCode** | [`bin/opencode-t3-wrapper`](bin/opencode-t3-wrapper) / [`.cmd`](bin/opencode-t3-wrapper.cmd) | `opencode` | `~/.local/bin/opencode-t3-wrapper` |
+| 2 | **Muse Code** | [`bin/muse-t3-wrapper`](bin/muse-t3-wrapper) / [`.cmd`](bin/muse-t3-wrapper.cmd) | `muse` | `~/.local/bin/muse-t3-wrapper` |
+| 3 | **Pi** | [`bin/pi-t3-wrapper`](bin/pi-t3-wrapper) / [`.cmd`](bin/pi-t3-wrapper.cmd) | `pi` | `~/.local/bin/pi-t3-wrapper` |
+| 4 | **Cline CLI** | [`bin/cline-t3-wrapper`](bin/cline-t3-wrapper) / [`.cmd`](bin/cline-t3-wrapper.cmd) | `cline` | `~/.local/bin/cline-t3-wrapper` |
+| 5 | **Kilo CLI / Kilo Code** | [`bin/kilo-t3-wrapper`](bin/kilo-t3-wrapper) / [`.cmd`](bin/kilo-t3-wrapper.cmd) | `kilo` / `kilocode` | `~/.local/bin/kilo-t3-wrapper` |
+| 6 | **Claude Code** | [`bin/claude-t3-wrapper`](bin/claude-t3-wrapper) / [`.cmd`](bin/claude-t3-wrapper.cmd) | `claude` | `~/.local/bin/claude-t3-wrapper` |
+| 7 | **Codex** | [`bin/codex-t3-wrapper`](bin/codex-t3-wrapper) / [`.cmd`](bin/codex-t3-wrapper.cmd) | `codex` | `~/.local/bin/codex-t3-wrapper` |
+| 8 | **Goose** | [`bin/goose-t3-wrapper`](bin/goose-t3-wrapper) / [`.cmd`](bin/goose-t3-wrapper.cmd) | `goose` | `~/.local/bin/goose-t3-wrapper` |
+| 9 | **Aider** | [`bin/aider-t3-wrapper`](bin/aider-t3-wrapper) / [`.cmd`](bin/aider-t3-wrapper.cmd) | `aider` | `~/.local/bin/aider-t3-wrapper` |
+| 10 | **Crush** | [`bin/crush-t3-wrapper`](bin/crush-t3-wrapper) / [`.cmd`](bin/crush-t3-wrapper.cmd) | `crush` | `~/.local/bin/crush-t3-wrapper` |
+| 11 | **Hermes Agent** | [`bin/hermes-t3-wrapper`](bin/hermes-t3-wrapper) / [`.cmd`](bin/hermes-t3-wrapper.cmd) | `hermes` | `~/.local/bin/hermes-t3-wrapper` |
+| 12 | **OpenHands** | [`bin/openhands-t3-wrapper`](bin/openhands-t3-wrapper) / [`.cmd`](bin/openhands-t3-wrapper.cmd) | `openhands` | `~/.local/bin/openhands-t3-wrapper` |
+| 13 | **DeerFlow** | [`bin/deerflow-t3-wrapper`](bin/deerflow-t3-wrapper) / [`.cmd`](bin/deerflow-t3-wrapper.cmd) | `deerflow` / `deer-flow` / `uv` | `~/.local/bin/deerflow-t3-wrapper` |
+| 14 | **Qwen Code** | [`bin/qwen-t3-wrapper`](bin/qwen-t3-wrapper) / [`.cmd`](bin/qwen-t3-wrapper.cmd) | `qwen` | `~/.local/bin/qwen-t3-wrapper` |
+| 15 | **Gemini CLI** | [`bin/gemini-t3-wrapper`](bin/gemini-t3-wrapper) / [`.cmd`](bin/gemini-t3-wrapper.cmd) | `gemini` | `~/.local/bin/gemini-t3-wrapper` |
+| 16 | **DeepSeek Shell (`dsh`)** | [`bin/dsh-t3-wrapper`](bin/dsh-t3-wrapper) / [`.cmd`](bin/dsh-t3-wrapper.cmd) | `dsh` | `~/.local/bin/dsh-t3-wrapper` |
+| 17 | **ZCode** | [`bin/zcode-t3-wrapper`](bin/zcode-t3-wrapper) / [`.cmd`](bin/zcode-t3-wrapper.cmd) | `zcode` | `~/.local/bin/zcode-t3-wrapper` |
+
+> Untuk **Windows**, gunakan file `.cmd` yang sesuai (contoh: `C:\Users\<user>\.local\bin\opencode-t3-wrapper.cmd`).
+
+---
+
 ## Cara Kerja & Prioritas Konfigurasi
 
 Setiap wrapper membaca konfigurasi secara berurutan dari prioritas tertinggi ke terendah:
@@ -45,6 +72,7 @@ Setiap wrapper membaca konfigurasi secara berurutan dari prioritas tertinggi ke 
 
 | Variable | Default | Keterangan |
 | :--- | :--- | :--- |
+| `T3_WRAPPER_AGENT` | auto (dari nama binary) | Dipakai untuk **mode single-binary**: arahkan `Binary path` ke `t3-wrapper`, lalu isi `T3_WRAPPER_AGENT=<agent>` (misal `opencode`, `codex`, `claude`) |
 | `T3CODE_HOME` | `~/.t3` | Lokasi folder data & `settings.json` milik T3 Code |
 | `<AGENT>_REAL_BIN` | auto | Path eksplisit ke binary asli jika berada di luar lokasi standar / `PATH` (contoh: `CODEX_REAL_BIN`, `CLINE_REAL_BIN`, `PI_REAL_BIN`) |
 | `<AGENT>_T3_INSTANCE_ID` | auto | Paksa pembacaan `providerInstances.<id>` tertentu di `settings.json` |
@@ -66,6 +94,8 @@ Wrapper bertugas **menerjemahkan otomatis** variabel standar di T3 Code ke forma
 ## Panduan per Agent
 
 ### 1. OpenCode (`opencode-t3-wrapper`)
+
+> **Binary:** [`bin/opencode-t3-wrapper`](bin/opencode-t3-wrapper) / [`.cmd`](bin/opencode-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/opencode-t3-wrapper` · **CLI Asli:** `opencode`
 
 OpenCode bekerja sebagai *in-memory config bridge* via `OPENCODE_CONFIG_CONTENT` sehingga file `~/.config/opencode/opencode.json` tetap utuh.
 
@@ -90,6 +120,8 @@ OpenCode bekerja sebagai *in-memory config bridge* via `OPENCODE_CONFIG_CONTENT`
 
 ### 2. Muse Code (`muse-t3-wrapper`)
 
+> **Binary:** [`bin/muse-t3-wrapper`](bin/muse-t3-wrapper) / [`.cmd`](bin/muse-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/muse-t3-wrapper` · **CLI Asli:** `muse`
+
 Muse CLI **tidak** membaca `OPENAI_BASE_URL` maupun `OPENAI_API_KEY` secara native. `muse-t3-wrapper` menerjemahkan variabel Anda ke `META_API_KEY` dan menyinkronkan `endpoint_transport` ke `~/.config/muse/settings.json`.
 
 > **Catatan Protokol Gateway:** Gateway harus mendukung `POST /v1/responses` dan `GET /muse-code/models` di root host.
@@ -106,6 +138,8 @@ Muse CLI **tidak** membaca `OPENAI_BASE_URL` maupun `OPENAI_API_KEY` secara nati
 
 ### 3. Pi (`pi-t3-wrapper`)
 
+> **Binary:** [`bin/pi-t3-wrapper`](bin/pi-t3-wrapper) / [`.cmd`](bin/pi-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/pi-t3-wrapper` · **CLI Asli:** `pi`
+
 Pi (`pi-coding-agent`) **tidak** membaca `OPENAI_BASE_URL` secara native. `pi-t3-wrapper` menyinkronkan `$PI_CODING_AGENT_DIR/models.json` (default `~/.pi/agent/models.json`) dengan referensi `$ENV_VAR` sehingga secret tidak ditulis mentah ke disk, serta melakukan auto-discovery `/models` dengan TTL cache `300` detik.
 
 | Variable | Contoh Value | Keterangan |
@@ -120,6 +154,8 @@ Pi (`pi-coding-agent`) **tidak** membaca `OPENAI_BASE_URL` secara native. `pi-t3
 
 ### 4. Cline CLI (`cline-t3-wrapper`)
 
+> **Binary:** [`bin/cline-t3-wrapper`](bin/cline-t3-wrapper) / [`.cmd`](bin/cline-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/cline-t3-wrapper` · **CLI Asli:** `cline`
+
 Pada mode ACP (`cline --acp`), T3 Code memakai instance ID default `acpRegistry_cline`. Wrapper meneruskan `CLINE_PROVIDER`, `CLINE_API_KEY`, `CLINE_MODEL`, serta endpoint gateway.
 
 | Variable | Contoh Value | Keterangan |
@@ -130,11 +166,13 @@ Pada mode ACP (`cline --acp`), T3 Code memakai instance ID default `acpRegistry_
 | `CLINE_MODEL` | `Hyperdata-DeepSeek-V4.1-Flash` | Sangat disarankan diisi untuk mode `--acp` |
 
 **Variabel Lanjutan:** `CLINE_DIR`, `CLINE_DATA_DIR`, `CLINE_MCP_SETTINGS_PATH`, `CLINE_SANDBOX` (`1`), `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `AI_GATEWAY_API_KEY`, `V0_API_KEY`, `CLINE_REAL_BIN`.
-*(Tip: jalankan `./cline-t3-wrapper --sync-config` sekali jika perlu menyimpan auth ke store CLI Cline via `cline auth`.)*
+*(Tip: jalankan `./bin/cline-t3-wrapper --sync-config` sekali jika perlu menyimpan auth ke store CLI Cline via `cline auth`.)*
 
 ---
 
 ### 5. Kilo CLI / Kilo Code (`kilo-t3-wrapper`)
+
+> **Binary:** [`bin/kilo-t3-wrapper`](bin/kilo-t3-wrapper) / [`.cmd`](bin/kilo-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/kilo-t3-wrapper` · **CLI Asli:** `kilo` / `kilocode`
 
 Kilo CLI bekerja dengan konsep *in-memory config bridge* melalui `KILO_CONFIG_CONTENT`, plus auto-discovery daftar model ke cache lokal agar model gateway langsung muncul di `provider.<id>.models`.
 
@@ -150,6 +188,8 @@ Kilo CLI bekerja dengan konsep *in-memory config bridge* melalui `KILO_CONFIG_CO
 
 ### 6. Claude Code (`claude-t3-wrapper`)
 
+> **Binary:** [`bin/claude-t3-wrapper`](bin/claude-t3-wrapper) / [`.cmd`](bin/claude-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/claude-t3-wrapper` · **CLI Asli:** `claude`
+
 Menghubungkan Claude Code ke gateway Anthropic-compatible (`ANTHROPIC_BASE_URL`) dan otomatis memperbarui `providerInstances.claudeAgent.config.customModels` di `~/.t3/userdata/settings.json` lengkap dengan deteksi suffix `effort`.
 
 | Variable | Contoh Value | Keterangan |
@@ -162,6 +202,8 @@ Menghubungkan Claude Code ke gateway Anthropic-compatible (`ANTHROPIC_BASE_URL`)
 ---
 
 ### 7. Codex (`codex-t3-wrapper`)
+
+> **Binary:** [`bin/codex-t3-wrapper`](bin/codex-t3-wrapper) / [`.cmd`](bin/codex-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/codex-t3-wrapper` · **CLI Asli:** `codex`
 
 Menyinkronkan model dari gateway `/v1/models` atau Fireworks `/v1/accounts/<account>/models` ke `~/.codex/newapi_models.json` dengan grouping suffix reasoning, lalu menyuntikkan flag `-c` saat menjalankan `codex`.
 
@@ -178,6 +220,8 @@ Menyinkronkan model dari gateway `/v1/models` atau Fireworks `/v1/accounts/<acco
 
 ### 8. Goose (`goose-t3-wrapper`)
 
+> **Binary:** [`bin/goose-t3-wrapper`](bin/goose-t3-wrapper) / [`.cmd`](bin/goose-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/goose-t3-wrapper` · **CLI Asli:** `goose`
+
 Goose **tidak** membaca `OPENAI_BASE_URL` secara utuh, melainkan memisahkannya menjadi `OPENAI_HOST` (origin saja tanpa `/v1`) dan `OPENAI_BASE_PATH` (path lengkap menuju `chat/completions`). **`goose-t3-wrapper` memecah `OPENAI_BASE_URL` secara otomatis untuk Anda.**
 
 | Variable | Contoh Value | Keterangan |
@@ -193,6 +237,8 @@ Goose **tidak** membaca `OPENAI_BASE_URL` secara utuh, melainkan memisahkannya m
 
 ### 9. Aider (`aider-t3-wrapper`)
 
+> **Binary:** [`bin/aider-t3-wrapper`](bin/aider-t3-wrapper) / [`.cmd`](bin/aider-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/aider-t3-wrapper` · **CLI Asli:** `aider`
+
 Aider memakai `OPENAI_API_BASE` (**bukan** `OPENAI_BASE_URL`) dan mewajibkan prefix `openai/` pada `AIDER_MODEL` untuk endpoint OpenAI-compatible. Wrapper otomatis mengonversi `OPENAI_BASE_URL` → `OPENAI_API_BASE` + `AIDER_OPENAI_API_BASE` dan menambahkan prefix `openai/` jika belum ada.
 
 | Variable | Contoh Value | Keterangan |
@@ -206,6 +252,8 @@ Aider memakai `OPENAI_API_BASE` (**bukan** `OPENAI_BASE_URL`) dan mewajibkan pre
 ---
 
 ### 10. Crush (`crush-t3-wrapper`)
+
+> **Binary:** [`bin/crush-t3-wrapper`](bin/crush-t3-wrapper) / [`.cmd`](bin/crush-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/crush-t3-wrapper` · **CLI Asli:** `crush`
 
 Crush membaca `OPENAI_API_ENDPOINT` (**bukan** `OPENAI_BASE_URL`). Wrapper memetakan `OPENAI_BASE_URL` / `CRUSH_BASE_URL` ke `OPENAI_API_ENDPOINT` secara otomatis, dan dapat menulis entri provider `openai-compat` ke `~/.config/crush/crush.json` bila diperlukan.
 
@@ -221,6 +269,8 @@ Crush membaca `OPENAI_API_ENDPOINT` (**bukan** `OPENAI_BASE_URL`). Wrapper memet
 
 ### 11. Hermes Agent (`hermes-t3-wrapper`)
 
+> **Binary:** [`bin/hermes-t3-wrapper`](bin/hermes-t3-wrapper) / [`.cmd`](bin/hermes-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/hermes-t3-wrapper` · **CLI Asli:** `hermes`
+
 Hermes membaca `OPENAI_BASE_URL` dan `OPENAI_API_KEY` (dengan origin-binding ketat sehingga `OPENAI_BASE_URL` harus sesuai host endpoint yang dipanggil).
 
 | Variable | Contoh Value | Keterangan |
@@ -235,6 +285,8 @@ Hermes membaca `OPENAI_BASE_URL` dan `OPENAI_API_KEY` (dengan origin-binding ket
 
 ### 12. OpenHands (`openhands-t3-wrapper`)
 
+> **Binary:** [`bin/openhands-t3-wrapper`](bin/openhands-t3-wrapper) / [`.cmd`](bin/openhands-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/openhands-t3-wrapper` · **CLI Asli:** `openhands`
+
 OpenHands CLI membutuhkan `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (dengan prefix `openai/` untuk endpoint OpenAI-compatible) **dan** wajib menyertakan flag CLI `--override-with-envs` agar environment variables tidak diabaikan. **`openhands-t3-wrapper` menyuntikkan flag `--override-with-envs` secara otomatis.**
 
 | Variable | Contoh Value | Keterangan |
@@ -248,6 +300,8 @@ OpenHands CLI membutuhkan `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (dengan pre
 ---
 
 ### 13. DeerFlow (`deerflow-t3-wrapper`)
+
+> **Binary:** [`bin/deerflow-t3-wrapper`](bin/deerflow-t3-wrapper) / [`.cmd`](bin/deerflow-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/deerflow-t3-wrapper` · **CLI Asli:** `deerflow` / `deer-flow` / `uv`
 
 DeerFlow (`bytedance/deer-flow`) menggunakan `config.yaml` (`langchain_openai:ChatOpenAI` dengan `base_url` + `$VAR`) dan file `.env`. Jika `OPENAI_BASE_URL` / `FIREWORKS_API_KEY` diisi tanpa `DEER_FLOW_CONFIG_PATH` kustom, wrapper membuatkan `~/.deer-flow/t3_config.yaml` otomatis dan mengarahkan `DEER_FLOW_CONFIG_PATH` ke file tersebut.
 
@@ -264,6 +318,8 @@ DeerFlow (`bytedance/deer-flow`) menggunakan `config.yaml` (`langchain_openai:Ch
 
 ### 14. Qwen Code (`qwen-t3-wrapper`)
 
+> **Binary:** [`bin/qwen-t3-wrapper`](bin/qwen-t3-wrapper) / [`.cmd`](bin/qwen-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/qwen-t3-wrapper` · **CLI Asli:** `qwen`
+
 Qwen Code membaca `OPENAI_BASE_URL`, `OPENAI_API_KEY`, dan `OPENAI_MODEL` / `QWEN_MODEL` (dengan prioritas: env shell > `.qwen/.env` > `~/.qwen/settings.json`).
 
 | Variable | Contoh Value | Keterangan |
@@ -277,6 +333,8 @@ Qwen Code membaca `OPENAI_BASE_URL`, `OPENAI_API_KEY`, dan `OPENAI_MODEL` / `QWE
 ---
 
 ### 15. Gemini CLI (`gemini-t3-wrapper`)
+
+> **Binary:** [`bin/gemini-t3-wrapper`](bin/gemini-t3-wrapper) / [`.cmd`](bin/gemini-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/gemini-t3-wrapper` · **CLI Asli:** `gemini`
 
 Gemini CLI menggunakan protokol Gemini API melalui `GEMINI_API_KEY` dan `GOOGLE_GEMINI_BASE_URL` (**origin/root HTTPS saja tanpa `/v1` atau `/v1beta`**). Wrapper otomatis menghapus suffix `/v1` / `/v1beta` jika tidak sengaja tertulis, serta menghapus `GOOGLE_API_KEY` yang bentrok (kecuali mode Vertex AI aktif).
 
@@ -292,6 +350,8 @@ Gemini CLI menggunakan protokol Gemini API melalui `GEMINI_API_KEY` dan `GOOGLE_
 
 ### 16. DeepSeek Shell (`dsh-t3-wrapper`)
 
+> **Binary:** [`bin/dsh-t3-wrapper`](bin/dsh-t3-wrapper) / [`.cmd`](bin/dsh-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/dsh-t3-wrapper` · **CLI Asli:** `dsh`
+
 Untuk CLI `@deepseek-ai/dsh`.
 
 | Variable | Contoh Value | Keterangan |
@@ -305,6 +365,8 @@ Untuk CLI `@deepseek-ai/dsh`.
 ---
 
 ### 17. ZCode (`zcode-t3-wrapper`)
+
+> **Binary:** [`bin/zcode-t3-wrapper`](bin/zcode-t3-wrapper) / [`.cmd`](bin/zcode-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/zcode-t3-wrapper` · **CLI Asli:** `zcode`
 
 Untuk CLI ZCode (`zcode`).
 
@@ -324,13 +386,13 @@ Untuk CLI ZCode (`zcode`).
 Setiap wrapper mendukung flag `--print-config` (dengan secret disensor otomatis, tambah `--show-secrets` untuk melihat nilai asli) dan `--sync-config`:
 
 ```bash
-# Pratinjau konfigurasi & environment hasil resolusi wrapper mana pun
-./<agent>-t3-wrapper --print-config
+# Pratinjau konfigurasi & environment hasil resolusi wrapper mana pun (dari root repo)
+./bin/<agent>-t3-wrapper --print-config
 
 # Sinkronisasi file config permanen (jika agent memakai config file)
-./<agent>-t3-wrapper --sync-config
+./bin/<agent>-t3-wrapper --sync-config
 
 # Khusus Codex & Claude Code: paksa sync ulang katalog model (abaikan TTL cache)
-./codex-t3-wrapper --sync-models --force
-./claude-t3-wrapper --sync-models --force
+./bin/codex-t3-wrapper --sync-models --force
+./bin/claude-t3-wrapper --sync-models --force
 ```

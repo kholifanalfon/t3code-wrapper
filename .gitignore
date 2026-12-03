@@ -1,0 +1,7 @@
+dist/
+/t3-wrapper
+/t3-wrapper.exe
+*.bak
+__pycache__/
+*.pyc
+.DS_Store

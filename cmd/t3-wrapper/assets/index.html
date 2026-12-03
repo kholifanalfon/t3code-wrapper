@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="t3-csrf" content="__T3_CSRF_TOKEN__" />
+  <title>t3-wrapper — Setup &amp; Path Helper</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --surface: #161b22;
+      --surface-2: #1d242e;
+      --border: #2a3340;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --accent-ink: #082032;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 120ms, background 120ms;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover { filter: brightness(1.08); }
+    button.danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    button.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, 0.12); }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .card-label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    .card-value {
+      font-family: var(--mono);
+      font-size: 12px;
+      word-break: break-all;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .toolbar-left {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    input[type="search"], select {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .pill.warn { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+    .pill.muted { background: rgba(139, 148, 158, 0.15); color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: #c9d1d9;
+      word-break: break-all;
+    }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: var(--surface-2);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      max-width: 420px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>t3-wrapper Setup &amp; Path Helper</h1>
+        <div class="subtitle" id="metaLine">Loading environment state...</div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btnInstall">Install / Refresh Links</button>
+        <button id="btnApplyT3">Apply to T3 Settings</button>
+        <button class="danger" id="btnShutdown">Shutdown UI</button>
+      </div>
+    </header>
+
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <input type="search" id="searchInput" placeholder="Filter agents (e.g. claude, codex, opencode)..." />
+        <select id="modeSelect">
+          <option value="multi">Multi-call path (&lt;agent&gt;-t3-wrapper)</option>
+          <option value="single">Single-binary path (t3-wrapper + T3_WRAPPER_AGENT)</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;">
+          <input type="checkbox" id="onlyRealCheck" /> Only installed CLIs
+        </label>
+      </div>
+      <button id="btnCopySingle">Copy Single-Binary Path</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Agent</th>
+          <th>Wrapper Status</th>
+          <th>Binary Path to Paste in T3 Code</th>
+          <th>Real CLI</th>
+          <th>T3 Settings</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="agentRows"></tbody>
+    </table>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const csrfToken = document.querySelector('meta[name="t3-csrf"]').getAttribute('content');
+    let currentState = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Copied ' + label + ': ' + text);
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast('Copied ' + label + ': ' + text);
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function render(state) {
+      currentState = state;
+      document.getElementById('metaLine').textContent =
+        `v${state.version} • ${state.platform} • T3 Home: ${state.t3_home}`;
+
+      const pathBadge = state.install_dir_in_path
+        ? '<span class="pill ok">IN PATH</span>'
+        : '<span class="pill warn">NOT IN PATH</span>';
+
+      document.getElementById('summaryGrid').innerHTML = `
+        <div class="card">
+          <div class="card-label">Install Directory ${pathBadge}</div>
+          <div class="card-value">${escapeHtml(state.install_dir)}</div>
+        </div>
+        <div class="card">
+          <div class="card-label">Single-Binary Executable</div>
+          <div class="card-value">${escapeHtml(state.single_binary_path)}</div>
+        </div>
+        <div class="card">
+          <div class="card-label">T3 settings.json</div>
+          <div class="card-value">${escapeHtml(state.t3_settings_path)} (${state.t3_settings_exists ? 'present' : 'missing'})</div>
+        </div>
+      `;
+
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const mode = document.getElementById('modeSelect').value;
+      const onlyReal = document.getElementById('onlyRealCheck').checked;
+
+      const filtered = (state.agents || []).filter(a => {
+        if (onlyReal && !a.real_installed) return false;
+        if (q && !a.agent.toLowerCase().includes(q) && !a.wrapper_name.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById('agentRows');
+      tbody.innerHTML = filtered.map(a => {
+        const targetPath = mode === 'single' ? state.single_binary_path : a.wrapper_path;
+        const wPill = a.wrapper_installed
+          ? '<span class="pill ok">installed</span>'
+          : '<span class="pill warn">not linked</span>';
+        const rCell = a.real_installed
+          ? `<span class="pill ok">found</span><br><code>${escapeHtml(a.real_binary_path)}</code>`
+          : '<span class="pill muted">not found</span>';
+        const t3Cell = a.t3_instance_id
+          ? `<span class="pill ok">${escapeHtml(a.t3_instance_id)}</span><br><code>${escapeHtml(a.t3_binary_path || '(unset)')}</code>`
+          : '<span class="pill muted">not configured</span>';
+        const envBtn = mode === 'single'
+          ? `<button data-copy="${escapeHtml('T3_WRAPPER_AGENT=' + a.agent)}" data-label="env">Copy Env</button>`
+          : '';
+
+        return `<tr>
+          <td><strong>${escapeHtml(a.agent)}</strong></td>
+          <td>${wPill}</td>
+          <td><code>${escapeHtml(targetPath)}</code></td>
+          <td>${rCell}</td>
+          <td>${t3Cell}</td>
+          <td>
+            <div class="row-actions">
+              <button class="primary" data-copy="${escapeHtml(targetPath)}" data-label="${escapeHtml(a.agent)} path">Copy Path</button>
+              ${envBtn}
+              <button data-apply-one="${escapeHtml(a.agent)}">Apply to T3</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+
+      tbody.querySelectorAll('button[data-copy]').forEach(btn => {
+        btn.addEventListener('click', () => copyText(btn.getAttribute('data-copy'), btn.getAttribute('data-label')));
+      });
+      tbody.querySelectorAll('button[data-apply-one]').forEach(btn => {
+        btn.addEventListener('click', () => applyT3(btn.getAttribute('data-apply-one'), true));
+      });
+    }
+
+    async function loadState() {
+      const resp = await fetch('/api/state');
+      const data = await resp.json();
+      render(data);
+    }
+
+    async function postAPI(url, payload) {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-T3-CSRF': csrfToken
+        },
+        body: JSON.stringify(payload || {})
+      });
+      return resp.json();
+    }
+
+    async function applyT3(agentsCSV, createMissing) {
+      const mode = document.getElementById('modeSelect').value;
+      const data = await postAPI('/api/apply-t3', {
+        agents: agentsCSV || 'all',
+        singleBinary: mode === 'single',
+        createMissing: Boolean(createMissing)
+      });
+      if (!data.ok) {
+        showToast('Error: ' + data.error);
+        return;
+      }
+      render(data.state);
+      const updated = (data.apply && data.apply.updated_instances) || [];
+      showToast(updated.length ? 'Updated T3 instances: ' + updated.join(', ') : 'T3 settings already up to date.');
+    }
+
+    document.getElementById('btnInstall').addEventListener('click', async () => {
+      const mode = document.getElementById('modeSelect').value;
+      const data = await postAPI('/api/install', {
+        singleOnly: mode === 'single',
+        agents: 'all'
+      });
+      if (!data.ok) {
+        showToast('Install error: ' + data.error);
+        return;
+      }
+      render(data.state);
+      showToast('Installed to ' + data.install.install_dir);
+    });
+
+    document.getElementById('btnApplyT3').addEventListener('click', () => applyT3('all', false));
+    document.getElementById('btnCopySingle').addEventListener('click', () => {
+      if (currentState) copyText(currentState.single_binary_path, 'single-binary path');
+    });
+    document.getElementById('btnShutdown').addEventListener('click', async () => {
+      await postAPI('/api/shutdown', {});
+      document.body.innerHTML = '<div class="container"><h2>t3-wrapper UI stopped.</h2><p style="color:#8b949e">You can close this browser tab.</p></div>';
+    });
+
+    document.getElementById('searchInput').addEventListener('input', () => currentState && render(currentState));
+    document.getElementById('modeSelect').addEventListener('change', () => currentState && render(currentState));
+    document.getElementById('onlyRealCheck').addEventListener('change', () => currentState && render(currentState));
+
+    loadState();
+  </script>
+</body>
+</html>
