@@ -1,6 +1,4 @@
 * text=auto
-codex-t3-wrapper text eol=lf
-claude-t3-wrapper text eol=lf
-opencode-t3-wrapper text eol=lf
+*-t3-wrapper text eol=lf
 *.cmd text eol=crlf
 *.md text eol=lf
