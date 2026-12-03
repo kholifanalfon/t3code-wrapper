@@ -39,7 +39,7 @@ Kumpulan wrapper CLI lintas-platform (Linux, macOS, dan Windows) berbasis Python
 
 Salin atau arahkan path wrapper di pengaturan **Binary path** pada provider terkait di T3 Code.
 
-Contoh di Linux/macOS:
+**Linux / macOS:**
 
 ```bash
 chmod +x codex-t3-wrapper claude-t3-wrapper
@@ -49,10 +49,31 @@ cp claude-t3-wrapper ~/.local/bin/claude-t3-wrapper
 ```
 
 Lalu di T3 Code **Settings → Providers**:
-- **Codex → Binary path**: `/home/<user>/.local/bin/codex-t3-wrapper` *(atau path `.cmd` di Windows)*
-- **Claude → Binary path**: `/home/<user>/.local/bin/claude-t3-wrapper` *(atau path `.cmd` di Windows)*
+- **Codex → Binary path**: `/home/<user>/.local/bin/codex-t3-wrapper`
+- **Claude → Binary path**: `/home/<user>/.local/bin/claude-t3-wrapper`
 
-> **Catatan:** Pastikan tidak menimpa binary asli `codex` atau `claude` dengan wrapper. Wrapper akan mencari binary asli secara otomatis di `~/.local/bin`, `/usr/local/bin`, `/opt/homebrew/bin`, `PATH`, atau lewat `CODEX_REAL_BIN` / `CLAUDE_REAL_BIN`.
+**Windows:**
+
+Salin `codex-t3-wrapper.cmd` dan `claude-t3-wrapper.cmd` ke folder pilihan Anda (misalnya `C:\Users\<user>\.local\bin\`), lalu arahkan di T3 Code **Settings → Providers**:
+- **Codex → Binary path**: `C:\Users\<user>\.local\bin\codex-t3-wrapper.cmd`
+- **Claude → Binary path**: `C:\Users\<user>\.local\bin\claude-t3-wrapper.cmd`
+
+#### Deteksi Binary Asli Otomatis per OS
+
+> **Penting:** Jangan menimpa binary asli `codex` atau `claude` dengan file wrapper. Wrapper memiliki pengaman anti-loop (otomatis melewati dirinya sendiri dan nama file berawalan `codex-t3-wrapper` / `claude-t3-wrapper`) serta mencari binary asli sesuai OS dengan urutan berikut:
+
+1. **Override Manual (`CODEX_REAL_BIN` / `CLAUDE_REAL_BIN`)** — Jika variabel ini diisi path file yang valid di `Environment → Variables`, wrapper langsung memakainya (berguna untuk lokasi instalasi custom atau portabel di luar `PATH`).
+2. **Windows (`os.name == "nt"`)**:
+   - `%USERPROFILE%\.local\bin\codex.exe` / `claude.exe`
+   - `%LOCALAPPDATA%\Programs\codex\codex.exe` / `%LOCALAPPDATA%\Programs\claude\claude.exe`
+   - `%APPDATA%\npm\codex.cmd` / `claude.cmd`
+   - Fallback ke `PATH` (`codex.exe`, `codex.cmd`, `codex` atau `claude.exe`, `claude.cmd`, `claude`).
+3. **Linux & macOS (POSIX)**:
+   - `~/.local/bin/codex` / `claude`
+   - `/opt/homebrew/bin/codex` / `claude` *(macOS Apple Silicon)*
+   - `/usr/local/bin/codex` / `claude`
+   - `/usr/bin/codex` / `claude`
+   - Fallback ke seluruh direktori di `PATH` yang memiliki izin eksekusi (`+x`).
 
 ---
 
