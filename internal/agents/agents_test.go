@@ -223,3 +223,104 @@ func TestOpenCodeKiloPiDiscovery(t *testing.T) {
 		t.Fatalf("expected pi patch")
 	}
 }
+
+func TestClaudePromptCachingAndModelResolution(t *testing.T) {
+	tmpDir := t.TempDir()
+	claudeHome := filepath.Join(tmpDir, ".claude")
+	_ = os.MkdirAll(claudeHome, 0o755)
+	_ = os.WriteFile(filepath.Join(claudeHome, "settings.json"), []byte(`{"model":"Hyperdata-GLM-5.3-Flash"}`), 0o600)
+
+	// 1. CLI flags override env and settings
+	env := map[string]string{
+		"ANTHROPIC_MODEL":                "claude-sonnet-4-6",
+		"ANTHROPIC_DEFAULT_SONNET_MODEL": "Hyperdata-MiniMax-M3.1-Flash",
+		"ANTHROPIC_DEFAULT_OPUS_MODEL":   "Hyperdata-DeepSeek-V4.1-Flash",
+	}
+	if got := resolveClaudeEffectiveModel([]string{"--model", "Hyperdata-MiniMax-M3.1-Flash"}, env, claudeHome); got != "Hyperdata-MiniMax-M3.1-Flash" {
+		t.Fatalf("expected CLI --model, got %q", got)
+	}
+	if got := resolveClaudeEffectiveModel([]string{"--model=sonnet"}, env, claudeHome); got != "Hyperdata-MiniMax-M3.1-Flash" {
+		t.Fatalf("expected sonnet alias resolved, got %q", got)
+	}
+	if got := resolveClaudeEffectiveModel([]string{"--model", "opus[1m]"}, env, claudeHome); got != "Hyperdata-DeepSeek-V4.1-Flash" {
+		t.Fatalf("expected opus[1m] alias resolved, got %q", got)
+	}
+	if got := resolveClaudeEffectiveModel(nil, env, claudeHome); got != "claude-sonnet-4-6" {
+		t.Fatalf("expected ANTHROPIC_MODEL fallback, got %q", got)
+	}
+	if got := resolveClaudeEffectiveModel(nil, map[string]string{}, claudeHome); got != "Hyperdata-GLM-5.3-Flash" {
+		t.Fatalf("expected settings.json fallback, got %q", got)
+	}
+
+	// 2. looksLikeClaudeModel
+	if !looksLikeClaudeModel("claude-sonnet-4-6") || !looksLikeClaudeModel("anthropic/claude-opus-4-6") || !looksLikeClaudeModel("sonnet[1m]") {
+		t.Fatalf("expected Claude models to be recognized")
+	}
+	if looksLikeClaudeModel("Hyperdata-MiniMax-M3.1-Flash") || looksLikeClaudeModel("Hyperdata-DeepSeek-V4.1-Flash") {
+		t.Fatalf("did not expect gateway models to match Claude")
+	}
+
+	// 3. shouldDisableClaudePromptCaching
+	cases := []struct {
+		name     string
+		provider string
+		model    string
+		env      map[string]string
+		want     bool
+	}{
+		{"anthropic official", "anthropic", "claude-sonnet-4-6", map[string]string{}, false},
+		{"newapi minimax", "newapi", "Hyperdata-MiniMax-M3.1-Flash", map[string]string{}, true},
+		{"newapi claude", "newapi", "claude-sonnet-4-6", map[string]string{}, false},
+		{"fireworks any", "fireworks", "accounts/fireworks/models/minimax", map[string]string{}, true},
+		{"explicit disable off", "newapi", "Hyperdata-MiniMax-M3.1-Flash", map[string]string{"CLAUDE_T3_DISABLE_PROMPT_CACHING": "0"}, false},
+		{"explicit native off", "newapi", "Hyperdata-MiniMax-M3.1-Flash", map[string]string{"DISABLE_PROMPT_CACHING": "0"}, false},
+		{"explicit force on", "anthropic", "claude-sonnet-4-6", map[string]string{"CLAUDE_T3_DISABLE_PROMPT_CACHING": "1"}, true},
+	}
+	for _, tc := range cases {
+		got := shouldDisableClaudePromptCaching(tc.provider, tc.model, tc.env)
+		if got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestSyncCatalogsOnInstallClaudeAndCodex(t *testing.T) {
+	tmpDir := t.TempDir()
+	t3Home := filepath.Join(tmpDir, ".t3")
+	claudeHome := filepath.Join(tmpDir, ".claude")
+	codexHome := filepath.Join(tmpDir, ".codex")
+	_ = os.MkdirAll(filepath.Join(t3Home, "userdata"), 0o755)
+	_ = os.MkdirAll(claudeHome, 0o755)
+	_ = os.MkdirAll(codexHome, 0o755)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"data":[{"id":"Hyperdata-MiniMax-M3.1-Flash"}]}`))
+	}))
+	defer srv.Close()
+
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("T3CODE_HOME", t3Home)
+	t.Setenv("CLAUDE_CONFIG_DIR", claudeHome)
+	t.Setenv("CODEX_HOME", codexHome)
+	t.Setenv("ANTHROPIC_BASE_URL", srv.URL)
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "sk-test-anth")
+	t.Setenv("OPENAI_BASE_URL", srv.URL+"/v1")
+	t.Setenv("OPENAI_API_KEY", "sk-test-oai")
+
+	claudeSpec, _ := Lookup("claude")
+	codexSpec, _ := Lookup("codex")
+	synced := SyncCatalogsOnInstall([]AgentSpec{claudeSpec, codexSpec})
+	if len(synced) != 2 {
+		t.Fatalf("expected [claude codex] synced, got %v", synced)
+	}
+
+	settings := common.ReadJSONDict(common.T3SettingsPath(), false)
+	pis, _ := settings["providerInstances"].(map[string]any)
+	inst, _ := pis["claudeAgent"].(map[string]any)
+	cfg, _ := inst["config"].(map[string]any)
+	models, _ := cfg["customModels"].([]any)
+	if len(models) != 1 {
+		t.Fatalf("expected 1 customModel synced for claudeAgent, got %+v", models)
+	}
+}

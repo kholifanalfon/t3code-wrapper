@@ -36,7 +36,7 @@ EFFORT_LABELS = {
     "max": "Max",
     "ultra": "Ultra",
 }
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 BUILTIN_CLAUDE_MODELS = [
     "claude-fable-5-1",
@@ -427,7 +427,7 @@ def sync_models(force: bool = False, ttl: int = DEFAULT_TTL_SECONDS, hide_builti
     hide_builtin = hide_builtin_flag or env.get("CLAUDE_T3_HIDE_BUILTIN", "0").strip() == "1"
 
     def cache_is_fresh() -> bool:
-        if force or not cache_path.exists():
+        if force or ttl <= 0 or not cache_path.exists():
             return False
         try:
             age = time.time() - cache_path.stat().st_mtime
@@ -583,6 +583,93 @@ def find_real_claude() -> str:
     raise FileNotFoundError("Could not locate real claude binary. Set CLAUDE_REAL_BIN to its full path.")
 
 
+def read_claude_model_from_settings(claude_home: Path) -> str:
+    model = ""
+    for filename in ("settings.json", "settings.local.json"):
+        cfg = read_json_dict(claude_home / filename)
+        val = str(cfg.get("model") or "").strip()
+        if val:
+            model = val
+    return model
+
+
+def resolve_effective_model(args: list[str], env: dict[str, str], claude_home: Path) -> str:
+    model = ""
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--":
+            break
+        if arg.startswith("--model="):
+            model = arg[len("--model="):].strip()
+        elif arg == "--model" and i + 1 < len(args):
+            model = args[i + 1].strip()
+            i += 1
+        i += 1
+
+    if not model:
+        model = env.get("ANTHROPIC_MODEL", "").strip()
+    if not model:
+        model = read_claude_model_from_settings(claude_home)
+    if not model:
+        for k in ("ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL"):
+            val = env.get(k, "").strip()
+            if val:
+                model = val
+                break
+
+    lower = model.strip().lower()
+    base = lower.split("[", 1)[0]
+    if base in ("opus", "opusplan"):
+        override = env.get("ANTHROPIC_DEFAULT_OPUS_MODEL", "").strip()
+        if override:
+            return override
+    elif base == "sonnet":
+        override = env.get("ANTHROPIC_DEFAULT_SONNET_MODEL", "").strip()
+        if override:
+            return override
+    elif base == "haiku":
+        override = env.get("ANTHROPIC_DEFAULT_HAIKU_MODEL", "").strip()
+        if override:
+            return override
+    return model.strip()
+
+
+def looks_like_claude_model(model: str) -> bool:
+    lower = model.strip().lower()
+    if not lower:
+        return False
+    if "claude" in lower:
+        return True
+    base = lower.split("[", 1)[0]
+    return base in ("opus", "opusplan", "sonnet", "haiku", "default")
+
+
+def _parse_bool_env(val: str) -> bool | None:
+    norm = val.strip().lower()
+    if norm in ("1", "true", "yes", "on"):
+        return True
+    if norm in ("0", "false", "no", "off"):
+        return False
+    return None
+
+
+def should_disable_prompt_caching(provider_kind: str, effective_model: str, env: dict[str, str]) -> bool:
+    override = _parse_bool_env(env.get("CLAUDE_T3_DISABLE_PROMPT_CACHING", ""))
+    if override is not None:
+        return override
+    explicit_native = _parse_bool_env(env.get("DISABLE_PROMPT_CACHING", ""))
+    if explicit_native is not None:
+        return explicit_native
+    if provider_kind == "anthropic":
+        return False
+    if provider_kind == "fireworks":
+        return True
+    if not effective_model.strip():
+        return False
+    return not looks_like_claude_model(effective_model)
+
+
 def main() -> int:
     args = sys.argv[1:]
 
@@ -594,6 +681,37 @@ def main() -> int:
         parsed = parser.parse_args(args[1:])
         ok = sync_models(force=parsed.force, ttl=parsed.ttl, hide_builtin_flag=parsed.hide_builtin)
         return 0 if ok else 1
+
+    t3_settings = read_json_dict(T3_SETTINGS_PATH)
+    claude_home = resolve_claude_home(t3_settings, DEFAULT_INSTANCE_ID)
+    env = resolve_runtime_env(t3_settings, claude_home, DEFAULT_INSTANCE_ID)
+    provider_kind, base_url, model_urls = detect_provider_and_urls(env)
+
+    if args and args[0] == "--print-config":
+        parser = argparse.ArgumentParser(prog="claude-t3-wrapper --print-config")
+        parser.add_argument("--show-secrets", action="store_true")
+        parser.add_argument("--force", action="store_true")
+        parsed = parser.parse_args(args[1:])
+        api_key = resolve_api_key(env, provider_kind)
+        effective_model = resolve_effective_model([], env, claude_home)
+        preview = {
+            "claude_home": str(claude_home),
+            "instance_id": DEFAULT_INSTANCE_ID,
+            "provider_kind": provider_kind,
+            "base_url": base_url,
+            "models_urls": model_urls,
+            "effective_model": effective_model,
+            "disable_prompt_caching": should_disable_prompt_caching(provider_kind, effective_model, env),
+            "has_api_key": bool(api_key),
+        }
+        if api_key:
+            preview["api_key"] = api_key if parsed.show_secrets else "***"
+        print(json.dumps(preview, indent=2))
+        return 0
+
+    effective_model = resolve_effective_model(args, env, claude_home)
+    if should_disable_prompt_caching(provider_kind, effective_model, env):
+        os.environ["DISABLE_PROMPT_CACHING"] = "1"
 
     if os.environ.get("CLAUDE_T3_WRAPPER_ACTIVE") != "1":
         os.environ["CLAUDE_T3_WRAPPER_ACTIVE"] = "1"

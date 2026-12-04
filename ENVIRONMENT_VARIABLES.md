@@ -190,14 +190,14 @@ Kilo CLI bekerja dengan konsep *in-memory config bridge* melalui `KILO_CONFIG_CO
 
 > **Binary:** [`bin/claude-t3-wrapper`](bin/claude-t3-wrapper) / [`.cmd`](bin/claude-t3-wrapper.cmd) · **T3 `Binary path`:** `~/.local/bin/claude-t3-wrapper` · **CLI Asli:** `claude`
 
-Menghubungkan Claude Code ke gateway Anthropic-compatible (`ANTHROPIC_BASE_URL`) dan otomatis memperbarui `providerInstances.claudeAgent.config.customModels` di `~/.t3/userdata/settings.json` lengkap dengan deteksi suffix `effort`.
+Menghubungkan Claude Code ke gateway Anthropic-compatible (`ANTHROPIC_BASE_URL`), otomatis memperbarui `providerInstances.claudeAgent.config.customModels` di `~/.t3/userdata/settings.json` lengkap dengan deteksi suffix `effort` (dan fallback `Low / Medium / High` untuk model tanpa suffix), serta otomatis menonaktifkan `cache_control` (`DISABLE_PROMPT_CACHING=1`) untuk model non-Claude (seperti MiniMax, DeepSeek, GLM) di gateway custom/Fireworks agar tidak terkena error validasi HTTP 400.
 
 | Variable | Contoh Value | Keterangan |
 | :--- | :--- | :--- |
 | `ANTHROPIC_BASE_URL` | `https://api.fireworks.ai/inference` | Atau `https://ai-gateway.hyperdata.co.id` |
 | `ANTHROPIC_AUTH_TOKEN` | `fw_...` atau `sk-...` | Bisa juga `ANTHROPIC_API_KEY` atau `FIREWORKS_API_KEY` |
 
-**Variabel Lanjutan:** `CLAUDE_T3_PROVIDER` (`auto` / `newapi` / `fireworks`), `CLAUDE_T3_MODELS_URL`, `CLAUDE_T3_FILTER_MAIN_MODELS` (`1`), `CLAUDE_T3_WITH_EFFORT` (`1`), `CLAUDE_T3_REASONING_BY_SUFFIX` (`auto` / `strict` / `off`), `CLAUDE_T3_HIDE_BUILTIN` (`0`), `CLAUDE_T3_FIREWORKS_ACCOUNT` (`fireworks`), `CLAUDE_T3_TTL` (`300`), `CLAUDE_T3_TIMEOUT` (`3.0`), `CLAUDE_CONFIG_DIR`, `CLAUDE_REAL_BIN`.
+**Variabel Lanjutan:** `CLAUDE_T3_DISABLE_PROMPT_CACHING` (`auto` / `1` / `0`), `CLAUDE_T3_PROVIDER` (`auto` / `newapi` / `fireworks`), `CLAUDE_T3_MODELS_URL`, `CLAUDE_T3_FILTER_MAIN_MODELS` (`1`), `CLAUDE_T3_WITH_EFFORT` (`1`), `CLAUDE_T3_REASONING_BY_SUFFIX` (`auto` / `strict` / `off`), `CLAUDE_T3_HIDE_BUILTIN` (`0`), `CLAUDE_T3_FIREWORKS_ACCOUNT` (`fireworks`), `CLAUDE_T3_TTL` (`300`), `CLAUDE_T3_TIMEOUT` (`3.0`), `CLAUDE_CONFIG_DIR`, `CLAUDE_REAL_BIN`.
 
 ---
 

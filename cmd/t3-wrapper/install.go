@@ -36,6 +36,7 @@ type InstallResult struct {
 	PathProfiles    []string       `json:"path_profiles,omitempty"`
 	AlreadyInPath   bool           `json:"already_in_path"`
 	T3Apply         *ApplyT3Result `json:"t3_apply,omitempty"`
+	SyncedCatalogs  []string       `json:"synced_catalogs,omitempty"`
 	RestartRequired bool           `json:"restart_required"`
 }
 
@@ -139,6 +140,7 @@ func performInstall(opts InstallOptions) (InstallResult, error) {
 			return res, err
 		}
 		res.T3Apply = &applyRes
+		res.SyncedCatalogs = agents.SyncCatalogsOnInstall(selected)
 	}
 
 	return res, nil
@@ -260,6 +262,9 @@ func cmdInstall(args []string) int {
 		} else {
 			fmt.Println("T3 settings: already up to date.")
 		}
+	}
+	if len(res.SyncedCatalogs) > 0 {
+		fmt.Printf("Model catalogs synced: %s\n", strings.Join(res.SyncedCatalogs, ", "))
 	}
 	return 0
 }

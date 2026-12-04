@@ -374,6 +374,9 @@ func codexCacheIsFresh(catalogPath, metaPath string, ttl int, eff codexEffective
 	if !codexCatalogHasModels(catalogPath) {
 		return false
 	}
+	if ttl <= 0 {
+		return false
+	}
 	info, err := os.Stat(catalogPath)
 	if err != nil {
 		return false

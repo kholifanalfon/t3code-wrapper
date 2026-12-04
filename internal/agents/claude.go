@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	claudeSchemaVersion = 3
+	claudeSchemaVersion = 4
 )
 
 var builtinClaudeModels = []string{
@@ -321,7 +321,7 @@ func claudeCacheIsFresh(
 	stripVariants bool,
 	includeEffort bool,
 ) bool {
-	if force {
+	if force || ttl <= 0 {
 		return false
 	}
 	info, err := os.Stat(cachePath)
@@ -484,6 +484,139 @@ func syncClaudeModels(force bool, ttl int, hideBuiltinFlag bool) bool {
 	return result
 }
 
+func readClaudeModelFromSettings(claudeHome string) string {
+	var model string
+	for _, filename := range []string{"settings.json", "settings.local.json"} {
+		cfg := common.ReadJSONDict(filepath.Join(claudeHome, filename), false)
+		if m := strings.TrimSpace(common.AsString(cfg["model"])); m != "" {
+			model = m
+		}
+	}
+	return model
+}
+
+func resolveClaudeEffectiveModel(args []string, env map[string]string, claudeHome string) string {
+	var model string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" {
+			break
+		}
+		if strings.HasPrefix(arg, "--model=") {
+			model = strings.TrimSpace(arg[len("--model="):])
+		} else if arg == "--model" && i+1 < len(args) {
+			model = strings.TrimSpace(args[i+1])
+			i++
+		}
+	}
+	if model == "" {
+		model = common.EnvFirst(env, "ANTHROPIC_MODEL")
+	}
+	if model == "" {
+		model = readClaudeModelFromSettings(claudeHome)
+	}
+	if model == "" {
+		model = common.EnvFirst(env, "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL")
+	}
+
+	lower := strings.ToLower(strings.TrimSpace(model))
+	base := lower
+	if idx := strings.IndexByte(base, '['); idx != -1 {
+		base = base[:idx]
+	}
+	switch base {
+	case "opus", "opusplan":
+		if m := strings.TrimSpace(env["ANTHROPIC_DEFAULT_OPUS_MODEL"]); m != "" {
+			return m
+		}
+	case "sonnet":
+		if m := strings.TrimSpace(env["ANTHROPIC_DEFAULT_SONNET_MODEL"]); m != "" {
+			return m
+		}
+	case "haiku":
+		if m := strings.TrimSpace(env["ANTHROPIC_DEFAULT_HAIKU_MODEL"]); m != "" {
+			return m
+		}
+	}
+	return strings.TrimSpace(model)
+}
+
+func looksLikeClaudeModel(model string) bool {
+	lower := strings.ToLower(strings.TrimSpace(model))
+	if lower == "" {
+		return false
+	}
+	if strings.Contains(lower, "claude") {
+		return true
+	}
+	base := lower
+	if idx := strings.IndexByte(base, '['); idx != -1 {
+		base = base[:idx]
+	}
+	switch base {
+	case "opus", "opusplan", "sonnet", "haiku", "default":
+		return true
+	}
+	return false
+}
+
+func shouldDisableClaudePromptCaching(providerKind string, effectiveModel string, env map[string]string) bool {
+	switch strings.ToLower(strings.TrimSpace(env["CLAUDE_T3_DISABLE_PROMPT_CACHING"])) {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	}
+	if val := strings.TrimSpace(env["DISABLE_PROMPT_CACHING"]); val != "" {
+		return common.EnvBool(env, []string{"DISABLE_PROMPT_CACHING"}, false)
+	}
+	if providerKind == "anthropic" {
+		return false
+	}
+	if providerKind == "fireworks" {
+		return true
+	}
+	if strings.TrimSpace(effectiveModel) == "" {
+		return false
+	}
+	return !looksLikeClaudeModel(effectiveModel)
+}
+
+// SyncCatalogsOnInstall performs a best-effort catalog refresh for agents that maintain
+// local or T3 model catalogs (claude, codex) immediately after install or apply-t3.
+func SyncCatalogsOnInstall(selected []AgentSpec) []string {
+	var synced []string
+	for _, spec := range selected {
+		switch spec.Name {
+		case "claude":
+			t3Settings := common.ReadJSONDict(common.T3SettingsPath(), false)
+			instanceID := claudeInstanceID(t3Settings)
+			claudeHome := resolveClaudeHome(t3Settings, instanceID)
+			env := common.ResolveRuntimeEnv(t3Settings, instanceID, []string{"claudeAgent", "claude"}, "claude", readClaudeNativeEnv(claudeHome))
+			providerKind, _, modelURLs := detectClaudeProviderAndURLs(env)
+			if providerKind != "anthropic" && len(modelURLs) > 0 && resolveClaudeAPIKey(env, providerKind) != "" {
+				if syncClaudeModels(false, 0, false) {
+					synced = append(synced, "claude")
+				}
+			}
+		case "codex":
+			t3Settings := common.ReadJSONDict(common.T3SettingsPath(), false)
+			instanceID := codexInstanceID(t3Settings)
+			codexHome := resolveCodexHome(t3Settings, instanceID)
+			cfg := common.ParseSimpleTOML(filepath.Join(codexHome, "config.toml"))
+			env := common.ResolveRuntimeEnv(t3Settings, instanceID, []string{"codex"}, "codex")
+			eff := resolveCodexEffectiveSettings(cfg, env)
+			apiKey := resolveCodexAPIKey(env, eff.EnvKey, filepath.Join(codexHome, "auth.json"), !eff.IsFireworks)
+			if len(eff.ModelsURLs) > 0 && apiKey != "" {
+				if ok, _, _, _, _ := syncCodexModels(false, 0); ok {
+					synced = append(synced, "codex")
+				}
+			}
+		}
+	}
+	return synced
+}
+
 func runClaude(args []string) int {
 	defaultTTL := common.EnvIntFromProcess("CLAUDE_T3_TTL", 300)
 
@@ -498,24 +631,29 @@ func runClaude(args []string) int {
 		return 1
 	}
 
+	t3Settings := common.ReadJSONDict(common.T3SettingsPath(), false)
+	instanceID := claudeInstanceID(t3Settings)
+	claudeHome := resolveClaudeHome(t3Settings, instanceID)
+	env := common.ResolveRuntimeEnv(t3Settings, instanceID, []string{"claudeAgent", "claude"}, "claude", readClaudeNativeEnv(claudeHome))
+	providerKind, baseURL, modelURLs := detectClaudeProviderAndURLs(env)
+
 	if len(args) > 0 && args[0] == "--print-config" {
 		showSecrets, _, ok := parsePrintConfigFlags(args[1:])
 		if !ok {
 			return 2
 		}
-		t3Settings := common.ReadJSONDict(common.T3SettingsPath(), false)
-		instanceID := claudeInstanceID(t3Settings)
-		claudeHome := resolveClaudeHome(t3Settings, instanceID)
-		env := common.ResolveRuntimeEnv(t3Settings, instanceID, []string{"claudeAgent", "claude"}, "claude", readClaudeNativeEnv(claudeHome))
-		providerKind, baseURL, modelURLs := detectClaudeProviderAndURLs(env)
 		apiKey := resolveClaudeAPIKey(env, providerKind)
+		effectiveModel := resolveClaudeEffectiveModel(nil, env, claudeHome)
+		disableCaching := shouldDisableClaudePromptCaching(providerKind, effectiveModel, env)
 		preview := map[string]any{
-			"claude_home":   claudeHome,
-			"instance_id":   instanceID,
-			"provider_kind": providerKind,
-			"base_url":      baseURL,
-			"models_urls":   modelURLs,
-			"has_api_key":   apiKey != "",
+			"claude_home":            claudeHome,
+			"instance_id":            instanceID,
+			"provider_kind":          providerKind,
+			"base_url":               baseURL,
+			"models_urls":            modelURLs,
+			"effective_model":        effectiveModel,
+			"disable_prompt_caching": disableCaching,
+			"has_api_key":            apiKey != "",
 		}
 		if showSecrets && apiKey != "" {
 			preview["api_key"] = apiKey
@@ -525,6 +663,11 @@ func runClaude(args []string) int {
 		out, _ := common.MarshalJSONPretty(preview)
 		fmt.Print(out)
 		return 0
+	}
+
+	effectiveModel := resolveClaudeEffectiveModel(args, env, claudeHome)
+	if shouldDisableClaudePromptCaching(providerKind, effectiveModel, env) {
+		_ = os.Setenv("DISABLE_PROMPT_CACHING", "1")
 	}
 
 	if os.Getenv("CLAUDE_T3_WRAPPER_ACTIVE") != "1" {
