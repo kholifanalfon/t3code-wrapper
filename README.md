@@ -50,9 +50,17 @@ Klik nama agent pada kolom **Tutorial Env** untuk langsung menuju panduan enviro
 
 ## Prasyarat & Cara Setup Singkat
 
-- **Tidak perlu Python di mesin end-user** — cukup unduh binary `t3-wrapper` sesuai OS/arsitektur dari rilis (atau compile dengan Go 1.22+ lewat `./scripts/build-release.sh`).
+- **Tidak perlu Python di mesin end-user** — cukup unduh binary `t3-wrapper` sesuai OS/arsitektur dari [GitHub Releases](https://github.com/kholifanalfon/t3code-wrapper/releases) (atau compile dengan Go 1.22+ lewat `./scripts/build-release.sh`).
 - CLI agent asli yang ingin digunakan (`opencode`, `claude`, `codex`, dll.) sudah terpasang di sistem.
 - **T3 Code** sudah terpasang.
+
+### Pilih Cara Unduh dari Releases
+
+| Platform | 1 File Langsung *(tanpa extract)* | Paket Bundle / GUI *(opsional)* |
+| :--- | :--- | :--- |
+| **Windows** | `t3-wrapper-windows-amd64.exe` / `arm64.exe` *(klik 2x langsung jalan)* | `t3-wrapper-bundle-windows-*.zip` *(berisi 18 wrapper `.exe`)* |
+| **Linux** | `t3-wrapper-linux-amd64` / `arm64` *(setelah download: `chmod +x`, klik 2x/jalankan langsung)* | `t3-wrapper-bundle-linux-*.tar.gz` *(izin `+x` terjaga + `t3-wrapper.desktop`)* |
+| **macOS** | `t3-wrapper-darwin-arm64` / `amd64` *(jalankan di Terminal: `chmod +x` lalu `./t3-wrapper-darwin-*`)* | `t3-wrapper-app-darwin-*.zip` *(berisi **`T3 Wrapper.app`** siap klik)* & `t3-wrapper-bundle-darwin-*.tar.gz` |
 
 ### 1. Pasang Secara Global (`t3-wrapper install`)
 
