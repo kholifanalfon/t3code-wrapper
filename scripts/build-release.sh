@@ -70,6 +70,7 @@ for target in "${TARGETS[@]}"; do
     stage="$DIST_DIR/stage-${GOOS}-${GOARCH}"
     mkdir -p "$stage"
     cp "$out_path" "$stage/t3-wrapper${ext}"
+    chmod 0755 "$stage/t3-wrapper${ext}" 2>/dev/null || true
     for agent in "${AGENTS[@]}"; do
       if [[ "$GOOS" == "windows" ]]; then
         ln "$stage/t3-wrapper.exe" "$stage/${agent}-t3-wrapper.exe" 2>/dev/null || cp "$stage/t3-wrapper.exe" "$stage/${agent}-t3-wrapper.exe"
@@ -77,6 +78,21 @@ for target in "${TARGETS[@]}"; do
         ln -s "t3-wrapper" "$stage/${agent}-t3-wrapper"
       fi
     done
+    if [[ "$GOOS" == "linux" ]]; then
+      cat > "$stage/t3-wrapper.desktop" <<'EOF'
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=T3 Wrapper
+Comment=Interactive setup and manager for T3 Code CLI wrappers
+Exec=sh -c 'exec "$(dirname "$1")/t3-wrapper" --menu' _ %k
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;Utility;
+StartupNotify=true
+EOF
+      chmod 0755 "$stage/t3-wrapper.desktop"
+    fi
     if [[ "$GOOS" != "windows" ]]; then
       ln -s "t3-wrapper" "$stage/kilocode-t3-wrapper"
       tar -C "$stage" -czf "$DIST_DIR/t3-wrapper-bundle-${GOOS}-${GOARCH}.tar.gz" .
@@ -85,6 +101,76 @@ for target in "${TARGETS[@]}"; do
       (cd "$stage" && python3 -m zipfile -c "$DIST_DIR/t3-wrapper-bundle-${GOOS}-${GOARCH}.zip" .)
     fi
     rm -rf "$stage"
+
+    if [[ "$GOOS" == "darwin" ]]; then
+      plist_ver="${VERSION#v}"
+      app_stage="$DIST_DIR/app-stage-${GOOS}-${GOARCH}"
+      app_root="$app_stage/T3 Wrapper.app"
+      mkdir -p "$app_root/Contents/MacOS" "$app_root/Contents/Resources"
+      printf 'APPL????' > "$app_root/Contents/PkgInfo"
+      cat > "$app_root/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleExecutable</key>
+  <string>t3-wrapper</string>
+  <key>CFBundleIdentifier</key>
+  <string>com.kholifanalfon.t3wrapper</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>T3 Wrapper</string>
+  <key>CFBundleDisplayName</key>
+  <string>T3 Wrapper</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>${plist_ver}</string>
+  <key>CFBundleVersion</key>
+  <string>${plist_ver}</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>11.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+</dict>
+</plist>
+EOF
+      cp "$out_path" "$app_root/Contents/MacOS/t3-wrapper"
+      chmod 0755 "$app_root/Contents/MacOS/t3-wrapper"
+      app_zip="$DIST_DIR/t3-wrapper-app-${GOOS}-${GOARCH}.zip"
+      if command -v zip >/dev/null 2>&1; then
+        (cd "$app_stage" && zip -ryq "$app_zip" "T3 Wrapper.app")
+      else
+        python3 - "$app_stage" "$app_zip" <<'PY'
+import os, stat, sys, zipfile
+root_dir, out_zip = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    for cur, dirs, files in os.walk(root_dir):
+        rel_dir = os.path.relpath(cur, root_dir)
+        if rel_dir != ".":
+            st = os.stat(cur)
+            zi = zipfile.ZipInfo(rel_dir.replace(os.sep, "/") + "/")
+            zi.create_system = 3
+            zi.external_attr = (stat.S_IFDIR | (st.st_mode & 0o777)) << 16
+            zf.writestr(zi, b"")
+        for fn in sorted(files):
+            full = os.path.join(cur, fn)
+            rel = os.path.relpath(full, root_dir).replace(os.sep, "/")
+            st = os.stat(full)
+            zi = zipfile.ZipInfo(rel)
+            zi.create_system = 3
+            zi.external_attr = (stat.S_IFREG | (st.st_mode & 0o777)) << 16
+            with open(full, "rb") as f:
+                zf.writestr(zi, f.read())
+PY
+      fi
+      rm -rf "$app_stage"
+    fi
   fi
 done
 

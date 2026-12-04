@@ -238,13 +238,34 @@ func TestShouldAutoLaunchTerminal(t *testing.T) {
 	if shouldAutoLaunchTerminal("linux", false, envHeadless) {
 		t.Fatal("should not auto-launch terminal without DISPLAY or WAYLAND_DISPLAY")
 	}
-	if shouldAutoLaunchTerminal("darwin", false, envGUI) || shouldAutoLaunchTerminal("windows", false, envGUI) {
-		t.Fatal("auto-launch is Linux-only")
+	if !shouldAutoLaunchTerminal("darwin", false, envHeadless) {
+		t.Fatal("expected Darwin .app LaunchServices non-TTY without DISPLAY to auto-launch Terminal.app")
+	}
+	if shouldAutoLaunchTerminal("darwin", true, envHeadless) {
+		t.Fatal("should not auto-launch Terminal.app when Darwin is already interactive TTY")
+	}
+	if shouldAutoLaunchTerminal("darwin", false, envAlreadyLaunched) {
+		t.Fatal("should not auto-launch Terminal.app when T3_WRAPPER_TERM_LAUNCHED=1")
+	}
+	envSSH := func(k string) string {
+		if k == "SSH_CONNECTION" {
+			return "1.2.3.4 1234 5.6.7.8 22"
+		}
+		return ""
+	}
+	if shouldAutoLaunchTerminal("darwin", false, envSSH) {
+		t.Fatal("should not auto-launch Terminal.app over SSH")
+	}
+	if shouldAutoLaunchTerminal("windows", false, envGUI) {
+		t.Fatal("auto-launch is not used on Windows")
 	}
 }
 
 func TestTerminalCommandSpec(t *testing.T) {
 	self := "/tmp/t3-wrapper"
+	if got := strings.Join(darwinTerminalCommandSpec("/Applications/T3 Wrapper.app/Contents/MacOS/t3-wrapper"), " "); got != "/usr/bin/open -a Terminal /Applications/T3 Wrapper.app/Contents/MacOS/t3-wrapper" {
+		t.Fatalf("unexpected darwin open command: %s", got)
+	}
 	if got := strings.Join(terminalCommandSpec("gnome-terminal", "/usr/bin/gnome-terminal", self, nil), " "); got != "/usr/bin/gnome-terminal --title t3-wrapper -- /tmp/t3-wrapper --menu" {
 		t.Fatalf("unexpected gnome-terminal command: %s", got)
 	}

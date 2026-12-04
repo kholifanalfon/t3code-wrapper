@@ -68,16 +68,31 @@ func hasGUISessionEnv(getenv func(string) string) bool {
 }
 
 func shouldAutoLaunchTerminal(goos string, interactive bool, getenv func(string) string) bool {
-	if goos != "linux" {
-		return false
-	}
 	if interactive {
 		return false
 	}
 	if strings.TrimSpace(getenv("T3_WRAPPER_TERM_LAUNCHED")) == "1" {
 		return false
 	}
-	return hasGUISessionEnv(getenv)
+	switch goos {
+	case "linux":
+		return hasGUISessionEnv(getenv)
+	case "darwin":
+		// macOS .app bundles launched via LaunchServices/Finder have no TTY and no DISPLAY/WAYLAND_DISPLAY.
+		// Skip auto-launching Terminal.app over SSH or CI.
+		if strings.TrimSpace(getenv("SSH_CONNECTION")) != "" ||
+			strings.TrimSpace(getenv("SSH_TTY")) != "" ||
+			strings.TrimSpace(getenv("CI")) != "" {
+			return false
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func darwinTerminalCommandSpec(selfExe string) []string {
+	return []string{"/usr/bin/open", "-a", "Terminal", selfExe}
 }
 
 func terminalCommandSpec(termName, termPath, selfExe string, extraArgs []string) []string {
@@ -110,6 +125,21 @@ func maybeLaunchInTerminal(args []string) (bool, error) {
 	}
 	if abs, err := filepath.Abs(selfExe); err == nil {
 		selfExe = abs
+	}
+
+	if runtime.GOOS == "darwin" {
+		argv := darwinTerminalCommandSpec(selfExe)
+		openBin := argv[0]
+		if _, statErr := os.Stat(openBin); statErr != nil {
+			if lookedUp, lpErr := exec.LookPath("open"); lpErr == nil {
+				openBin = lookedUp
+			}
+		}
+		cmd := exec.Command(openBin, argv[1:]...)
+		if err := cmd.Run(); err != nil {
+			return false, fmt.Errorf("gagal membuka Terminal.app: %w", err)
+		}
+		return true, nil
 	}
 
 	var lastErr error

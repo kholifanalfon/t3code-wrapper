@@ -65,13 +65,29 @@ func maybeLaunchInTerminal(_ []string) (bool, error) {
 
 // Keep shared helpers compiled cleanly on Windows for cross-platform unit tests.
 func shouldAutoLaunchTerminal(goos string, interactive bool, getenv func(string) string) bool {
-	if goos != "linux" || interactive {
+	if interactive {
 		return false
 	}
 	if strings.TrimSpace(getenv("T3_WRAPPER_TERM_LAUNCHED")) == "1" {
 		return false
 	}
-	return strings.TrimSpace(getenv("DISPLAY")) != "" || strings.TrimSpace(getenv("WAYLAND_DISPLAY")) != ""
+	switch goos {
+	case "linux":
+		return strings.TrimSpace(getenv("DISPLAY")) != "" || strings.TrimSpace(getenv("WAYLAND_DISPLAY")) != ""
+	case "darwin":
+		if strings.TrimSpace(getenv("SSH_CONNECTION")) != "" ||
+			strings.TrimSpace(getenv("SSH_TTY")) != "" ||
+			strings.TrimSpace(getenv("CI")) != "" {
+			return false
+		}
+		return true
+	default:
+		return false
+	}
+}
+
+func darwinTerminalCommandSpec(selfExe string) []string {
+	return []string{"/usr/bin/open", "-a", "Terminal", selfExe}
 }
 
 func terminalCommandSpec(termName, termPath, selfExe string, extraArgs []string) []string {

@@ -73,8 +73,8 @@ Di **Windows (PowerShell / CMD)**:
 ```
 
 > Installer otomatis memilih direktori optimal tanpa `sudo`/Admin:
-> - **Linux**: `~/.local/bin` (atau `/usr/local/bin` jika writable / `--system`) + memperbarui `~/.profile` / `~/.bashrc` / `~/.zshrc`.
-> - **macOS**: `/opt/homebrew/bin` (Apple Silicon) atau `/usr/local/bin` jika writable, atau `~/.local/bin` + `~/.zshrc`. Jika binary diunduh lewat browser dan terkena Gatekeeper, jalankan `xattr -d com.apple.quarantine ./t3-wrapper`.
+> - **Linux**: `~/.local/bin` (atau `/usr/local/bin` jika writable / `--system`) + memperbarui `~/.profile` / `~/.bashrc` / `~/.zshrc`. Untuk cara klik langsung di Desktop GUI Linux, gunakan bundle `t3-wrapper-bundle-linux-*.tar.gz` (izin `+x` terjaga + berisi launcher `t3-wrapper.desktop` dengan `Terminal=true`).
+> - **macOS**: Unduh `t3-wrapper-app-darwin-*.zip`, ekstrak untuk mendapatkan **`T3 Wrapper.app`** (klik kanan → **Open** saat pertama kali jika diminta Gatekeeper) untuk otomatis membuka `Terminal.app` dengan menu interaktif — atau lewat CLI di `/opt/homebrew/bin` / `~/.local/bin`. Jika binary CLI mentah terkena Gatekeeper, jalankan `xattr -d com.apple.quarantine ./t3-wrapper`.
 > - **Windows**: `%USERPROFILE%\.local\bin` + registrasi `HKCU\Environment\Path` (`REG_EXPAND_SZ`) + broadcast `WM_SETTINGCHANGE`. Buka terminal baru setelah instalasi pertama agar `PATH` terbaru aktif.
 
 **Opsi B — Single Binary (`T3_WRAPPER_AGENT`):**
