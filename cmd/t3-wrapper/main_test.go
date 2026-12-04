@@ -163,3 +163,123 @@ func TestUIServerEndpointsAndCSRF(t *testing.T) {
 		t.Fatalf("expected 403 on non-loopback Origin, got %d", recOrigin.Code)
 	}
 }
+
+func TestParseANSISequenceAndCursor(t *testing.T) {
+	cases := []struct {
+		seq   []byte
+		want  menuKeyKind
+		digit int
+	}{
+		{[]byte{0x1b, '[', 'A'}, keyUp, 0},
+		{[]byte{0x1b, '[', 'B'}, keyDown, 0},
+		{[]byte{0x1b, 'O', 'A'}, keyUp, 0},
+		{[]byte{0x1b, 'O', 'B'}, keyDown, 0},
+		{[]byte{0x1b}, keyQuit, 0},
+		{[]byte{'k'}, keyUp, 0},
+		{[]byte{'j'}, keyDown, 0},
+		{[]byte{'\r'}, keyEnter, 0},
+		{[]byte{'\n'}, keyEnter, 0},
+		{[]byte{'q'}, keyQuit, 0},
+		{[]byte{0x03}, keyQuit, 0},
+		{[]byte{'3'}, keyDigit, 3},
+	}
+	for _, tc := range cases {
+		got := parseANSISequence(tc.seq)
+		if got.Kind != tc.want || got.Digit != tc.digit {
+			t.Fatalf("parseANSISequence(%v) = %+v, want kind=%v digit=%d", tc.seq, got, tc.want, tc.digit)
+		}
+	}
+
+	if got := moveCursor(0, -1, 7); got != 6 {
+		t.Fatalf("expected wrap backward to 6, got %d", got)
+	}
+	if got := moveCursor(6, +1, 7); got != 0 {
+		t.Fatalf("expected wrap forward to 0, got %d", got)
+	}
+}
+
+func TestShouldAutoLaunchTerminal(t *testing.T) {
+	envGUI := func(k string) string {
+		if k == "DISPLAY" {
+			return ":0"
+		}
+		return ""
+	}
+	envWayland := func(k string) string {
+		if k == "WAYLAND_DISPLAY" {
+			return "wayland-0"
+		}
+		return ""
+	}
+	envHeadless := func(string) string { return "" }
+	envAlreadyLaunched := func(k string) string {
+		switch k {
+		case "DISPLAY":
+			return ":0"
+		case "T3_WRAPPER_TERM_LAUNCHED":
+			return "1"
+		default:
+			return ""
+		}
+	}
+
+	if !shouldAutoLaunchTerminal("linux", false, envGUI) {
+		t.Fatal("expected Linux non-TTY with DISPLAY to auto-launch terminal")
+	}
+	if !shouldAutoLaunchTerminal("linux", false, envWayland) {
+		t.Fatal("expected Linux non-TTY with WAYLAND_DISPLAY to auto-launch terminal")
+	}
+	if shouldAutoLaunchTerminal("linux", true, envGUI) {
+		t.Fatal("should not auto-launch terminal when already interactive TTY")
+	}
+	if shouldAutoLaunchTerminal("linux", false, envAlreadyLaunched) {
+		t.Fatal("should not auto-launch terminal when T3_WRAPPER_TERM_LAUNCHED=1")
+	}
+	if shouldAutoLaunchTerminal("linux", false, envHeadless) {
+		t.Fatal("should not auto-launch terminal without DISPLAY or WAYLAND_DISPLAY")
+	}
+	if shouldAutoLaunchTerminal("darwin", false, envGUI) || shouldAutoLaunchTerminal("windows", false, envGUI) {
+		t.Fatal("auto-launch is Linux-only")
+	}
+}
+
+func TestTerminalCommandSpec(t *testing.T) {
+	self := "/tmp/t3-wrapper"
+	if got := strings.Join(terminalCommandSpec("gnome-terminal", "/usr/bin/gnome-terminal", self, nil), " "); got != "/usr/bin/gnome-terminal --title t3-wrapper -- /tmp/t3-wrapper --menu" {
+		t.Fatalf("unexpected gnome-terminal command: %s", got)
+	}
+	if got := strings.Join(terminalCommandSpec("xfce4-terminal", "/usr/bin/xfce4-terminal", self, nil), " "); got != "/usr/bin/xfce4-terminal -x /tmp/t3-wrapper --menu" {
+		t.Fatalf("unexpected xfce4-terminal command: %s", got)
+	}
+	if got := strings.Join(terminalCommandSpec("wezterm", "/usr/bin/wezterm", self, nil), " "); got != "/usr/bin/wezterm start -- /tmp/t3-wrapper --menu" {
+		t.Fatalf("unexpected wezterm command: %s", got)
+	}
+	if got := strings.Join(terminalCommandSpec("kitty", "/usr/bin/kitty", self, nil), " "); got != "/usr/bin/kitty /tmp/t3-wrapper --menu" {
+		t.Fatalf("unexpected kitty command: %s", got)
+	}
+	if got := strings.Join(terminalCommandSpec("xterm", "/usr/bin/xterm", self, nil), " "); got != "/usr/bin/xterm -e /tmp/t3-wrapper --menu" {
+		t.Fatalf("unexpected xterm command: %s", got)
+	}
+}
+
+func TestRenderMenuScreen(t *testing.T) {
+	items := []menuItem{
+		{Title: "Install & Apply ke T3 Code", Description: "Setup lengkap", Checked: true},
+		{Title: "Keluar", Description: "Tutup menu"},
+	}
+	report := DoctorReport{
+		InstallDir:       "/tmp/bin",
+		InstallDirInPath: true,
+		T3SettingsExists: true,
+	}
+	var buf bytes.Buffer
+	renderMenuScreen(&buf, items, report, 0, false)
+	out := buf.String()
+	if !strings.Contains(out, "> 1. Install & Apply ke T3 Code ✓") {
+		t.Fatalf("expected active selection indicator with checkmark, got:\n%s", out)
+	}
+	if !strings.Contains(out, "  2. Keluar") {
+		t.Fatalf("expected second option rendered cleanly, got:\n%s", out)
+	}
+}
+

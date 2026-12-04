@@ -21,6 +21,7 @@ Usage:
   t3-wrapper copy <agent> [--single]   Copy wrapper path to clipboard (stdout fallback)
   t3-wrapper doctor [--json]           Diagnose PATH, T3 settings, and real agent CLIs
   t3-wrapper ui [--port N] [--no-open] Open local Web UI for 1-click path copy & setup
+  t3-wrapper menu                      Open interactive terminal option menu
   t3-wrapper list                      List all 17 supported agents
   t3-wrapper run <agent> [args...]     Run a specific agent wrapper directly
   t3-wrapper --<agent> [args...]       Shorthand to run a specific agent wrapper
@@ -95,11 +96,12 @@ func runMain(argv []string) int {
 
 	// 4. Meta-commands
 	if len(args) == 0 {
-		printUsage()
-		return 0
+		return runInteractiveEntry(nil)
 	}
 
 	switch args[0] {
+	case "menu", "--menu":
+		return runInteractiveEntry(args[1:])
 	case "help", "--help", "-h":
 		printUsage()
 		return 0
