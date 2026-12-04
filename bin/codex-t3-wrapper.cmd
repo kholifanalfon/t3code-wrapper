@@ -37,7 +37,7 @@ REASONING_DESCRIPTIONS = {
     "max": "Maximum reasoning depth",
     "ultra": "Ultra reasoning depth",
 }
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 UTILITY_COMMANDS = frozenset({"--version", "-V", "--help", "-h", "help", "login", "logout", "completion", "doctor", "update"})
 
 
@@ -423,6 +423,14 @@ def choose_default_effort(available_efforts: list[str], preferred_effort: str) -
     return available_efforts[0] if available_efforts else "none"
 
 
+def default_codex_reasoning_levels() -> list[dict]:
+    return [
+        {"effort": "low", "description": REASONING_DESCRIPTIONS["low"]},
+        {"effort": "medium", "description": REASONING_DESCRIPTIONS["medium"]},
+        {"effort": "high", "description": REASONING_DESCRIPTIONS["high"]},
+    ]
+
+
 def build_catalog(
     main_entries: list[dict],
     variants_by_base: dict[str, set[str]],
@@ -436,12 +444,8 @@ def build_catalog(
         main_entries,
         key=lambda e: (0 if e["slug"] == default_model else 1, e["display_name"].lower(), e["slug"].lower()),
     )
-    base_levels = template.get("supported_reasoning_levels", [])
-    any_suffix_models = any(bool(v) for v in variants_by_base.values())
-    use_suffix_only = (
-        reasoning_by_suffix in ("1", "true", "always", "strict")
-        or (reasoning_by_suffix == "auto" and any_suffix_models)
-    )
+    strict_suffix = reasoning_by_suffix == "strict"
+    off_suffix = reasoning_by_suffix in ("0", "false", "off", "none")
     models_out = []
 
     for idx, item in enumerate(ordered):
@@ -457,28 +461,23 @@ def build_catalog(
         entry["prefer_websockets"] = False
 
         model_variants = variants_by_base.get(slug, set())
-        if use_suffix_only:
-            ordered_efforts = [eff for eff in EFFORT_SUFFIXES if eff in model_variants]
-            if ordered_efforts:
-                levels = [
-                    {
-                        "effort": eff,
-                        "description": REASONING_DESCRIPTIONS.get(eff, f"{eff.capitalize()} reasoning"),
-                    }
-                    for eff in ordered_efforts
-                ]
-                entry["supported_reasoning_levels"] = levels
-                entry["default_reasoning_level"] = choose_default_effort(ordered_efforts, default_effort)
-            else:
-                entry["supported_reasoning_levels"] = []
-                entry["default_reasoning_level"] = "none"
-        else:
-            levels = copy.deepcopy(base_levels)
-            existing_efforts = {lv.get("effort") for lv in levels}
-            if "max" in model_variants and "max" not in existing_efforts:
-                levels.append({"effort": "max", "description": "Maximum reasoning depth"})
+        ordered_efforts = [] if off_suffix else [eff for eff in EFFORT_SUFFIXES if eff in model_variants]
+        if ordered_efforts:
+            levels = [
+                {
+                    "effort": eff,
+                    "description": REASONING_DESCRIPTIONS.get(eff, f"{eff.capitalize()} reasoning"),
+                }
+                for eff in ordered_efforts
+            ]
             entry["supported_reasoning_levels"] = levels
-            entry["default_reasoning_level"] = default_effort
+            entry["default_reasoning_level"] = choose_default_effort(ordered_efforts, default_effort)
+        elif strict_suffix:
+            entry["supported_reasoning_levels"] = []
+            entry["default_reasoning_level"] = "none"
+        else:
+            entry["supported_reasoning_levels"] = default_codex_reasoning_levels()
+            entry["default_reasoning_level"] = choose_default_effort(["low", "medium", "high"], default_effort) or "medium"
 
         models_out.append(entry)
 

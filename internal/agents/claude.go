@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	claudeSchemaVersion = 2
+	claudeSchemaVersion = 3
 )
 
 var builtinClaudeModels = []string{
@@ -31,8 +31,6 @@ func defaultClaudeEffortOptions() []any {
 		map[string]any{"id": "low", "label": "Low"},
 		map[string]any{"id": "medium", "label": "Medium", "isDefault": true},
 		map[string]any{"id": "high", "label": "High"},
-		map[string]any{"id": "xhigh", "label": "Extra High"},
-		map[string]any{"id": "max", "label": "Max"},
 	}
 }
 
@@ -157,16 +155,8 @@ func buildClaudeCustomModels(
 		return strings.ToLower(ordered[i].Slug) < strings.ToLower(ordered[j].Slug)
 	})
 
-	anySuffix := false
-	for _, v := range variantsByBase {
-		if len(v) > 0 {
-			anySuffix = true
-			break
-		}
-	}
-	useSuffixOnly := reasoningBySuffix == "1" || reasoningBySuffix == "true" ||
-		reasoningBySuffix == "always" || reasoningBySuffix == "strict" ||
-		(reasoningBySuffix == "auto" && anySuffix)
+	strictSuffix := reasoningBySuffix == "strict"
+	offSuffix := reasoningBySuffix == "0" || reasoningBySuffix == "false" || reasoningBySuffix == "off" || reasoningBySuffix == "none"
 
 	out := make([]any, 0, len(ordered))
 	for _, entry := range ordered {
@@ -182,44 +172,32 @@ func buildClaudeCustomModels(
 		if includeEffort {
 			variants := variantsByBase[slug]
 			var options []any
-			if useSuffixOnly {
-				var orderedEfforts []string
+			var orderedEfforts []string
+			if !offSuffix {
 				for _, eff := range common.EffortSuffixes {
 					if variants[eff] {
 						orderedEfforts = append(orderedEfforts, eff)
 					}
 				}
-				if len(orderedEfforts) > 0 {
-					defEff := common.ChooseDefaultEffort(orderedEfforts, "medium")
-					for _, eff := range orderedEfforts {
-						label := common.EffortLabels[eff]
-						if label == "" && len(eff) > 0 {
-							label = strings.ToUpper(eff[:1]) + eff[1:]
-						}
-						opt := map[string]any{
-							"id":    eff,
-							"label": label,
-						}
-						if eff == defEff {
-							opt["isDefault"] = true
-						}
-						options = append(options, opt)
+			}
+			if len(orderedEfforts) > 0 {
+				defEff := common.ChooseDefaultEffort(orderedEfforts, "medium")
+				for _, eff := range orderedEfforts {
+					label := common.EffortLabels[eff]
+					if label == "" && len(eff) > 0 {
+						label = strings.ToUpper(eff[:1]) + eff[1:]
 					}
+					opt := map[string]any{
+						"id":    eff,
+						"label": label,
+					}
+					if eff == defEff {
+						opt["isDefault"] = true
+					}
+					options = append(options, opt)
 				}
-			} else {
+			} else if !strictSuffix {
 				options = defaultClaudeEffortOptions()
-				if variants["max"] {
-					hasMax := false
-					for _, rawOpt := range options {
-						if optMap, ok := rawOpt.(map[string]any); ok && common.AsString(optMap["id"]) == "max" {
-							hasMax = true
-							break
-						}
-					}
-					if !hasMax {
-						options = append(options, map[string]any{"id": "max", "label": "Max"})
-					}
-				}
 			}
 			if len(options) > 0 {
 				item["capabilities"] = map[string]any{

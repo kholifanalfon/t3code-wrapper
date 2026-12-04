@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	codexSchemaVersion = 2
+	codexSchemaVersion = 3
 )
 
 var codexUtilityCommands = map[string]bool{
@@ -267,6 +267,14 @@ func resolveCodexAPIKey(env map[string]string, envKey string, authJSONPath strin
 	return ""
 }
 
+func defaultCodexReasoningLevels() []any {
+	return []any{
+		map[string]any{"effort": "low", "description": common.ReasoningDescriptions["low"]},
+		map[string]any{"effort": "medium", "description": common.ReasoningDescriptions["medium"]},
+		map[string]any{"effort": "high", "description": common.ReasoningDescriptions["high"]},
+	}
+}
+
 func buildCodexCatalog(
 	mainEntries []common.ModelEntry,
 	variantsByBase map[string]map[string]bool,
@@ -294,17 +302,8 @@ func buildCodexCatalog(
 		return strings.ToLower(ordered[i].Slug) < strings.ToLower(ordered[j].Slug)
 	})
 
-	baseLevels, _ := template["supported_reasoning_levels"].([]any)
-	anySuffix := false
-	for _, v := range variantsByBase {
-		if len(v) > 0 {
-			anySuffix = true
-			break
-		}
-	}
-	useSuffixOnly := eff.ReasoningBySuffix == "1" || eff.ReasoningBySuffix == "true" ||
-		eff.ReasoningBySuffix == "always" || eff.ReasoningBySuffix == "strict" ||
-		(eff.ReasoningBySuffix == "auto" && anySuffix)
+	strictSuffix := eff.ReasoningBySuffix == "strict"
+	offSuffix := eff.ReasoningBySuffix == "0" || eff.ReasoningBySuffix == "false" || eff.ReasoningBySuffix == "off" || eff.ReasoningBySuffix == "none"
 
 	modelsOut := make([]any, 0, len(ordered))
 	for idx, item := range ordered {
@@ -323,52 +322,42 @@ func buildCodexCatalog(
 		entry["prefer_websockets"] = false
 
 		modelVariants := variantsByBase[slug]
-		if useSuffixOnly {
-			var orderedEfforts []string
+		var orderedEfforts []string
+		if !offSuffix {
 			for _, suffix := range common.EffortSuffixes {
 				if modelVariants[suffix] {
 					orderedEfforts = append(orderedEfforts, suffix)
 				}
 			}
-			if len(orderedEfforts) > 0 {
-				levels := make([]any, 0, len(orderedEfforts))
-				for _, suffix := range orderedEfforts {
-					desc := common.ReasoningDescriptions[suffix]
-					if desc == "" && len(suffix) > 0 {
-						desc = strings.ToUpper(suffix[:1]) + suffix[1:] + " reasoning"
-					}
-					levels = append(levels, map[string]any{
-						"effort":      suffix,
-						"description": desc,
-					})
+		}
+		if len(orderedEfforts) > 0 {
+			levels := make([]any, 0, len(orderedEfforts))
+			for _, suffix := range orderedEfforts {
+				desc := common.ReasoningDescriptions[suffix]
+				if desc == "" && len(suffix) > 0 {
+					desc = strings.ToUpper(suffix[:1]) + suffix[1:] + " reasoning"
 				}
-				entry["supported_reasoning_levels"] = levels
-				def := common.ChooseDefaultEffort(orderedEfforts, eff.DefaultEffort)
-				if def == "" {
-					def = "none"
-				}
-				entry["default_reasoning_level"] = def
-			} else {
-				entry["supported_reasoning_levels"] = []any{}
-				entry["default_reasoning_level"] = "none"
-			}
-		} else {
-			levels, _ := common.DeepCopy(baseLevels).([]any)
-			hasMax := false
-			for _, rawLv := range levels {
-				if lvMap, ok := rawLv.(map[string]any); ok && common.AsString(lvMap["effort"]) == "max" {
-					hasMax = true
-					break
-				}
-			}
-			if modelVariants["max"] && !hasMax {
 				levels = append(levels, map[string]any{
-					"effort":      "max",
-					"description": "Maximum reasoning depth",
+					"effort":      suffix,
+					"description": desc,
 				})
 			}
 			entry["supported_reasoning_levels"] = levels
-			entry["default_reasoning_level"] = eff.DefaultEffort
+			def := common.ChooseDefaultEffort(orderedEfforts, eff.DefaultEffort)
+			if def == "" {
+				def = "none"
+			}
+			entry["default_reasoning_level"] = def
+		} else if strictSuffix {
+			entry["supported_reasoning_levels"] = []any{}
+			entry["default_reasoning_level"] = "none"
+		} else {
+			entry["supported_reasoning_levels"] = defaultCodexReasoningLevels()
+			def := common.ChooseDefaultEffort([]string{"low", "medium", "high"}, eff.DefaultEffort)
+			if def == "" {
+				def = "medium"
+			}
+			entry["default_reasoning_level"] = def
 		}
 		modelsOut = append(modelsOut, entry)
 	}

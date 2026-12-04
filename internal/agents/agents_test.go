@@ -118,6 +118,24 @@ func TestClaudeSyncModelsMockServer(t *testing.T) {
 	if len(customModels) != 2 {
 		t.Fatalf("expected 2 customModels, got %d: %+v", len(customModels), customModels)
 	}
+	for _, raw := range customModels {
+		m := raw.(map[string]any)
+		if m["slug"] == "Hyperdata-MiniMax-M3" {
+			caps, _ := m["capabilities"].(map[string]any)
+			descs, _ := caps["optionDescriptors"].([]any)
+			if len(descs) != 1 {
+				t.Fatalf("expected effort descriptor on model without reasoning suffixes, got %+v", m)
+			}
+			opts, _ := descs[0].(map[string]any)["options"].([]any)
+			var ids []string
+			for _, o := range opts {
+				ids = append(ids, common.AsString(o.(map[string]any)["id"]))
+			}
+			if len(ids) != 3 || ids[0] != "low" || ids[1] != "medium" || ids[2] != "high" {
+				t.Fatalf("expected default reasoning [low medium high] on Hyperdata-MiniMax-M3, got %v", ids)
+			}
+		}
+	}
 }
 
 func TestCodexSyncModelsMockServer(t *testing.T) {
@@ -132,7 +150,8 @@ func TestCodexSyncModelsMockServer(t *testing.T) {
 		_, _ = w.Write([]byte(`{"data":[
 			{"id":"Model-A"},
 			{"id":"Model-A-low"},
-			{"id":"Model-A-high"}
+			{"id":"Model-A-high"},
+			{"id":"Model-NoSuffix"}
 		]}`))
 	}))
 	defer srv.Close()
@@ -156,8 +175,21 @@ func TestCodexSyncModelsMockServer(t *testing.T) {
 		t.Fatalf("invalid catalog json: %v", err)
 	}
 	models, _ := cat["models"].([]any)
-	if len(models) != 1 {
-		t.Fatalf("expected 1 collapsed model in catalog, got %d", len(models))
+	if len(models) != 2 {
+		t.Fatalf("expected 2 collapsed models in catalog, got %d", len(models))
+	}
+	for _, rawM := range models {
+		m := rawM.(map[string]any)
+		if m["slug"] == "Model-NoSuffix" {
+			lvs, _ := m["supported_reasoning_levels"].([]any)
+			var efforts []string
+			for _, lv := range lvs {
+				efforts = append(efforts, common.AsString(lv.(map[string]any)["effort"]))
+			}
+			if len(efforts) != 3 || efforts[0] != "low" || efforts[1] != "medium" || efforts[2] != "high" {
+				t.Fatalf("expected default reasoning [low medium high] on Model-NoSuffix, got %v", efforts)
+			}
+		}
 	}
 }
 

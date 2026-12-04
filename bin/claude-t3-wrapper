@@ -36,7 +36,7 @@ EFFORT_LABELS = {
     "max": "Max",
     "ultra": "Ultra",
 }
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 BUILTIN_CLAUDE_MODELS = [
     "claude-fable-5-1",
@@ -52,8 +52,6 @@ DEFAULT_EFFORT_OPTIONS = [
     {"id": "low", "label": "Low"},
     {"id": "medium", "label": "Medium", "isDefault": True},
     {"id": "high", "label": "High"},
-    {"id": "xhigh", "label": "Extra High"},
-    {"id": "max", "label": "Max"},
 ]
 
 
@@ -284,11 +282,8 @@ def build_custom_models(
     reasoning_by_suffix: str = "auto",
 ) -> list[dict]:
     ordered = sorted(main_entries, key=lambda e: (e["name"].lower(), e["slug"].lower()))
-    any_suffix_models = any(bool(v) for v in variants_by_base.values())
-    use_suffix_only = (
-        reasoning_by_suffix in ("1", "true", "always", "strict")
-        or (reasoning_by_suffix == "auto" and any_suffix_models)
-    )
+    strict_suffix = reasoning_by_suffix == "strict"
+    off_suffix = reasoning_by_suffix in ("0", "false", "off", "none")
     out: list[dict] = []
 
     for entry in ordered:
@@ -299,27 +294,22 @@ def build_custom_models(
         }
         if include_effort:
             variants = variants_by_base.get(slug, set())
-            if use_suffix_only:
-                ordered_efforts = [eff for eff in EFFORT_SUFFIXES if eff in variants]
-                if ordered_efforts:
-                    default_eff = choose_default_effort(ordered_efforts)
-                    options = []
-                    for eff in ordered_efforts:
-                        opt: dict = {
-                            "id": eff,
-                            "label": EFFORT_LABELS.get(eff, eff.capitalize()),
-                        }
-                        if eff == default_eff:
-                            opt["isDefault"] = True
-                        options.append(opt)
-                else:
-                    options = []
-            else:
+            ordered_efforts = [] if off_suffix else [eff for eff in EFFORT_SUFFIXES if eff in variants]
+            if ordered_efforts:
+                default_eff = choose_default_effort(ordered_efforts)
+                options = []
+                for eff in ordered_efforts:
+                    opt: dict = {
+                        "id": eff,
+                        "label": EFFORT_LABELS.get(eff, eff.capitalize()),
+                    }
+                    if eff == default_eff:
+                        opt["isDefault"] = True
+                    options.append(opt)
+            elif not strict_suffix:
                 options = copy.deepcopy(DEFAULT_EFFORT_OPTIONS)
-                if variants:
-                    has_max = any(opt["id"] == "max" for opt in options)
-                    if "max" in variants and not has_max:
-                        options.append({"id": "max", "label": "Max"})
+            else:
+                options = []
 
             if options:
                 item["capabilities"] = {
