@@ -311,8 +311,35 @@ func updateClaudeT3Settings(
 	return updated
 }
 
+func claudeSettingsHasManagedModels(t3Settings map[string]any, instanceID string, cached map[string]any) bool {
+	managedRaw, ok := cached["managed_slugs"].([]any)
+	if !ok || len(managedRaw) == 0 {
+		return true
+	}
+	instances, _ := t3Settings["providerInstances"].(map[string]any)
+	inst, _ := instances[instanceID].(map[string]any)
+	cfg, _ := inst["config"].(map[string]any)
+	customModels, _ := cfg["customModels"].([]any)
+	if len(customModels) == 0 {
+		return false
+	}
+	present := make(map[string]bool, len(customModels))
+	for _, rawM := range customModels {
+		if s := extractClaudeSlug(rawM); s != "" {
+			present[s] = true
+		}
+	}
+	for _, rawSlug := range managedRaw {
+		if s := common.AsString(rawSlug); s != "" && !present[s] {
+			return false
+		}
+	}
+	return true
+}
+
 func claudeCacheIsFresh(
 	cachePath string,
+	t3Settings map[string]any,
 	force bool,
 	ttl int,
 	baseURL string,
@@ -359,7 +386,10 @@ func claudeCacheIsFresh(
 	if !hasEffort {
 		cEffort = true
 	}
-	return cEffort == includeEffort
+	if cEffort != includeEffort {
+		return false
+	}
+	return claudeSettingsHasManagedModels(t3Settings, instanceID, cached)
 }
 
 func syncClaudeModels(force bool, ttl int, hideBuiltinFlag bool) bool {
@@ -384,7 +414,7 @@ func syncClaudeModels(force bool, ttl int, hideBuiltinFlag bool) bool {
 	}
 	hideBuiltin := hideBuiltinFlag || strings.TrimSpace(env["CLAUDE_T3_HIDE_BUILTIN"]) == "1"
 
-	if claudeCacheIsFresh(cachePath, force, ttl, baseURL, instanceID, reasoningBySuffix, stripVariants, includeEffort) {
+	if claudeCacheIsFresh(cachePath, t3Settings, force, ttl, baseURL, instanceID, reasoningBySuffix, stripVariants, includeEffort) {
 		return true
 	}
 
@@ -404,7 +434,8 @@ func syncClaudeModels(force bool, ttl int, hideBuiltinFlag bool) bool {
 
 	result := false
 	_ = common.WithFileLock(lockPath, func() error {
-		if claudeCacheIsFresh(cachePath, force, ttl, baseURL, instanceID, reasoningBySuffix, stripVariants, includeEffort) {
+		freshForLock := common.ReadJSONDict(settingsPath, false)
+		if claudeCacheIsFresh(cachePath, freshForLock, force, ttl, baseURL, instanceID, reasoningBySuffix, stripVariants, includeEffort) {
 			result = true
 			return nil
 		}
